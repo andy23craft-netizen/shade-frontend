@@ -114,6 +114,7 @@ const apiProxy = createDevServerProxy()
 
 export default defineConfig({
     plugins: [react()],
+    envDir: process.env.SHADE_STEDDING_RELEASE === '1' ? false : undefined,
     define: {
         __APP_VERSION__: JSON.stringify(appVersion),
     },

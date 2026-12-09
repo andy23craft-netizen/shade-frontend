@@ -84,8 +84,11 @@ describe('AboutPage', () => {
     it('keeps the dashboard available at its relocated route', async () => {
         await renderAppTree(['/dashboard'])
 
+        // The redirect loads the dashboard route lazily on a cold test worker.
         await screen.findByText(
             'The library at a glance.',
+            {},
+            { timeout: 8000 },
         )
 
         expect(

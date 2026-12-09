@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+usage() {
+    echo 'Usage: ./ci/stedding-release {check|package --output /absolute/empty/output}' >&2
+    exit 2
+}
+
+case "${1:-}" in
+    check) [[ $# == 1 ]] || usage ;;
+    package)
+        [[ $# == 3 && $2 == --output && $3 == /* && -d $3 && -z "$(ls -A -- "$3")" ]] || usage
+        ;;
+    *) usage ;;
+esac
+
+[[ "$(node --version)" == "v$(cat .nvmrc)" ]] || { echo 'Use the Node version in .nvmrc' >&2; exit 1; }
+# The executor provisions Corepack and its Yarn shims. Verify that nested make/yarn calls use the same pin.
+[[ "yarn@$(corepack yarn --version)" == "$(node -p 'require("./package.json").packageManager')" &&
+   "$(yarn --version)" == "$(corepack yarn --version)" ]] || { echo 'Enable the pinned Corepack Yarn' >&2; exit 1; }
+
+export SHADE_STEDDING_RELEASE=1 VITE_API_SECRET_KEY=test-api-token
+unset SHADE_API_PROXY SHADE_API_PROXY_TARGET
+unset SHADE_LIVE_API_BASE_URL SHADE_LIVE_API_TOKEN SHADE_LIVE_SUMMARY_BOOK_ID
+unset FEAT16_TEST_ADMIN_PASSWORD FEAT16_TEST_BOOK_ID
+yarn install --immutable
+
+if [[ $1 == check ]]; then
+    yarn playwright install chromium
+    make check
+else
+    make build
+    make bundle-check
+    node scripts/packSteddingRelease.mjs "$3"
+fi
