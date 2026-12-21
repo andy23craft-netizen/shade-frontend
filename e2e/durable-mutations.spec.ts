@@ -9,6 +9,42 @@ const shelves = [
 ]
 const json = (route: Route, body: unknown) => route.fulfill({ json: body })
 
+test('partial book import retains successful siblings and never replays them on reload', async ({ page }) => {
+    await installMockApi(page, { shelves })
+    const sent: Array<{ shelf_id: string; items: Array<{ client_item_id: string }> }> = []
+    await page.route('**/books/bulk/import', async route => {
+        const request = route.request().postDataJSON() as typeof sent[number]
+        sent.push(request)
+        await json(route, {
+            shelf_id: shelfId, submitted_count: 2, succeeded_count: 1, failed_count: 1,
+            created_count: 1, wishlist_acquired_count: 0,
+            items: [
+                { client_item_id: request.items[0].client_item_id, status: 'created', book_id: 'created-book' },
+                { client_item_id: request.items[1].client_item_id, status: 'already_exists' },
+            ],
+        })
+    })
+    await signInAsAdmin(page)
+    await page.goto(`/books/bulk-add?shelf_id=${shelfId}`)
+    for (const title of ['First book', 'Second book']) {
+        await page.getByRole('button', { name: 'Add manually' }).click()
+        await page.getByLabel('Title', { exact: true }).last().fill(title)
+        await page.getByLabel('Authors', { exact: true }).last().fill('Test Author')
+    }
+    await page.getByRole('button', { name: 'Save Shelf (2)' }).click()
+    await expect.poll(() => sent.length).toBe(1)
+    await expect.poll(async () => page.evaluate(() => {
+        const raw = localStorage.getItem('shade:andy:shared:mutation-evidence:v1')
+        return raw ? JSON.parse(raw)[0].outcomes.map((item: { state: string }) => item.state) : []
+    })).toEqual(['success', 'failure'])
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Save Shelf (1)' })).toBeEnabled()
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ shelf_id: shelfId })
+    expect(sent[0]).not.toHaveProperty('shelf_name')
+})
+
 test('book intake preserves a lost submission and offers an explicit conflicting-draft choice', async ({ page }) => {
     await installMockApi(page, { shelves })
     const sent: unknown[] = []
@@ -65,38 +101,42 @@ test('book intake preserves a lost submission and offers an explicit conflicting
     await expect(page.getByText('unknown', { exact: false }).first()).toBeVisible()
 })
 
-test('album intake submits a UUID and retains unknown evidence after reload', async ({ page }) => {
-    await installMockApi(page, { shelves })
-    await page.route('**/genres', route => json(route, []))
-    await page.route('**/albums/bulk/lookup', async route => {
-        const request = route.request().postDataJSON() as { items: Array<{ client_item_id: string }> }
-        await json(route, { items: request.items.map(item => ({
-            client_item_id: item.client_item_id, status: 'found', catalog_state: 'new',
-            draft: { title: 'Interrupted album', artists: [{ first_name: 'Vladimir', surname: 'Nabokov' }], media_format: 'vinyl' },
-        })) })
+for (const failure of ['disconnect', 'server error', 'malformed JSON'] as const) {
+    test(`album intake retains unknown evidence after ${failure} without replay`, async ({ page }) => {
+        await installMockApi(page, { shelves })
+        await page.route('**/genres', route => json(route, []))
+        await page.route('**/albums/bulk/lookup', async route => {
+            const request = route.request().postDataJSON() as { items: Array<{ client_item_id: string }> }
+            await json(route, { items: request.items.map(item => ({
+                client_item_id: item.client_item_id, status: 'found', catalog_state: 'new',
+                draft: { title: 'Interrupted album', artists: [{ first_name: 'Vladimir', surname: 'Nabokov' }], media_format: 'vinyl' },
+            })) })
+        })
+        const sent: unknown[] = []
+        await page.route('**/albums/bulk/import', async route => {
+            sent.push(route.request().postDataJSON())
+            if (failure === 'disconnect') await route.abort('failed')
+            else if (failure === 'server error') await route.fulfill({ status: 500, json: { detail: 'Server error' } })
+            else await route.fulfill({ status: 200, contentType: 'application/json', body: '{"items":' })
+        })
+        await signInAsAdmin(page)
+        await page.goto(`/albums/bulk-add?shelf_id=${shelfId}`)
+        await page.getByLabel('Capture type').selectOption('manual')
+        await page.getByLabel('Title', { exact: true }).fill('Interrupted album')
+        await page.getByLabel('Artists', { exact: true }).fill('Vladimir Nabokov')
+        await page.getByRole('button', { name: 'Add to queue' }).click()
+        await expect(page.getByRole('button', { name: 'Save Crate (1)' })).toBeEnabled()
+        await page.getByRole('button', { name: 'Save Crate (1)' }).click()
+        await expect(page.getByRole('link', { name: 'Review interrupted mutation evidence' })).toBeVisible()
+        expect(sent).toHaveLength(1)
+        expect(sent[0]).toMatchObject({ shelf_id: shelfId })
+        expect(sent[0]).not.toHaveProperty('shelf_name')
+        await page.reload()
+        await expect(page.getByText('Outcome unknown', { exact: true })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Save Crate (0)' })).toBeDisabled()
+        expect(sent).toHaveLength(1)
     })
-    const sent: unknown[] = []
-    await page.route('**/albums/bulk/import', async route => {
-        sent.push(route.request().postDataJSON())
-        await route.abort('failed')
-    })
-    await signInAsAdmin(page)
-    await page.goto(`/albums/bulk-add?shelf_id=${shelfId}`)
-    await page.getByLabel('Capture type').selectOption('manual')
-    await page.getByLabel('Title', { exact: true }).fill('Interrupted album')
-    await page.getByLabel('Artists', { exact: true }).fill('Vladimir Nabokov')
-    await page.getByRole('button', { name: 'Add to queue' }).click()
-    await expect(page.getByRole('button', { name: 'Save Crate (1)' })).toBeEnabled()
-    await page.getByRole('button', { name: 'Save Crate (1)' }).click()
-    await expect(page.getByRole('link', { name: 'Review interrupted mutation evidence' })).toBeVisible()
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ shelf_id: shelfId })
-    expect(sent[0]).not.toHaveProperty('shelf_name')
-    await page.reload()
-    await expect(page.getByText('Outcome unknown', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Save Crate (0)' })).toBeDisabled()
-    expect(sent).toHaveLength(1)
-})
+}
 
 test('an interrupted bulk move cannot be resubmitted through the picker', async ({ page }) => {
     await installMockApi(page, { shelves, books: [makeBook({ title: 'Move candidate', shelf_name: 'a1' })],

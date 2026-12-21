@@ -4,6 +4,55 @@ import { installMockApi, lifecycleShelf, makeBook, signInAsAdmin } from './suppo
 const shelfId = '550e8400-e29b-41d4-a716-446655440000'
 const path = `/books/shelf-id/${shelfId}`
 
+// P1-C1 context-viewer uses this exact identity and four-field response.
+test('viewer resolves the frozen shelf context and rejects a mismatched identity', async ({ page }) => {
+    const id = 'e5ca74fb-c549-4328-b8f5-3a9eff107f29'
+    const api = await installMockApi(page, {
+        shelves: [{ ...lifecycleShelf, shelf_id: id, common_name: 'study', is_physical_location: true }],
+    })
+    await page.goto(`/books/shelf-id/${id}`)
+    await expect(page.getByRole('heading', { name: 'Shelf Study' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Intake books here' })).toHaveCount(0)
+    const before = api.state.requests.filter(request => request.pathname === '/books').length
+    await page.route(`**/shelves/${id}`, route => route.fulfill({ json: {
+        shelf_id: shelfId, common_name: 'study', is_system: false, is_physical_location: true,
+    } }))
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Shelf unavailable' })).toBeVisible()
+    expect(api.state.requests.filter(request => request.pathname === '/books')).toHaveLength(before)
+})
+
+test('linked intake keeps the shelf UUID after rename and browsing needs no physical service', async ({ page }) => {
+    const api = await installMockApi(page, {
+        shelves: [{ ...lifecycleShelf, shelf_id: shelfId, is_physical_location: true }],
+        books: [makeBook({ title: 'Catalog copy', shelf_name: 'a1' })],
+    })
+    const physicalRequests: string[] = []
+    page.on('request', request => {
+        if (/kinbote|map-status/i.test(request.url())) physicalRequests.push(request.url())
+    })
+    await page.goto(path)
+    await expect(page.getByText('Declared physical location.', { exact: false })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Catalog copy' })).toBeVisible()
+    api.state.shelves[0].common_name = 'b2'
+    api.state.shelves.push({ ...lifecycleShelf, shelf_id: '550e8400-e29b-41d4-a716-446655440001' })
+    api.state.books[0].shelf_name = 'b2'
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Shelf B2' })).toBeVisible()
+    await page.getByRole('button', { name: 'Log in' }).first().click()
+    const login = page.getByRole('dialog', { name: 'Administrator sign in' })
+    await login.getByLabel('Administrator password').fill('e2e-admin-password')
+    await login.getByRole('button', { name: 'Log in' }).click()
+    await page.getByRole('link', { name: 'Intake books here' }).click()
+    await expect(page).toHaveURL(new RegExp(`shelf_id=${shelfId}`))
+    await expect(page.getByLabel('Shelf', { exact: true })).toHaveValue('b2')
+    await page.goto('/books')
+    await expect(page.getByRole('link', { name: 'Catalog copy' })).toBeVisible()
+    expect(physicalRequests).toEqual([])
+    expect(api.state.requests.filter(request => request.method !== 'GET').map(request => request.pathname))
+        .toEqual(['/auth/sign-in'])
+})
+
 test('stable shelf links retain identity through rename, name reuse and history', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 })
     const api = await installMockApi(page, {
