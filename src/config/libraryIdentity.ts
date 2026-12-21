@@ -1,117 +1,28 @@
-import dalmoHeader from '../assets/Dalmo_header.webp'
-import dalmoHero from '../assets/Dalmo_hero.webp'
-import jamiesHeader from '../assets/Jamies_header.webp'
-import jamiesHero from '../assets/Jamies_hero.webp'
-import shadeHeader from '../assets/Shade_Library_Header.webp'
-import shadeHero from '../assets/Shade_Library_Hero.webp'
+import { TENANT_BRANDING, NEUTRAL_LIBRARY_IDENTITY, type LibraryId, type LibraryIdentity } from './tenantBranding'
 
-export type LibraryId = 'andy' | 'dalmo' | 'jamie'
+export type { LibraryId, LibraryIdentity, LibraryPalette, TypographyAccent, IdentityAsset } from './tenantBranding'
+export { NEUTRAL_LIBRARY_IDENTITY } from './tenantBranding'
 
-export type LibraryPalette =
-    | 'shade'
-    | 'dalmo'
-    | 'jamie'
-    | 'neutral'
+const assets = import.meta.glob('/src/assets/*{header,hero,Header,Hero}.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
-export type TypographyAccent =
-    | 'literary'
-    | 'clean'
-    | 'warm'
-    | 'neutral'
-
-export type IdentityAsset = string
-
-export interface LibraryIdentity {
-    id: LibraryId | 'unknown'
-    libraryName: string
-    wordmark: string
-    tagline: string | null
-    palette: LibraryPalette
-    typographyAccent: TypographyAccent
-    assets: Readonly<{
-        header: IdentityAsset | null
-        hero: IdentityAsset | null
-    }>
-    motifs: readonly string[]
-    personalityCopy: Readonly<{
-        homeQuote: boolean
-        emptyCatalog: string | null
-    }>
-    seasonalVariants: readonly never[]
+function resolveAssets(identity: LibraryIdentity): LibraryIdentity {
+    return {
+        ...identity,
+        assets: {
+            header: identity.assets.header ? assets[identity.assets.header] ?? null : null,
+            hero: identity.assets.hero ? assets[identity.assets.hero] ?? null : null,
+        },
+    }
 }
 
-// Identity values are code-owned primitives and imported assets. They are never
-// interpreted as HTML, CSS, or paths supplied by a host or API response.
-const IDENTITIES: Readonly<Record<LibraryId, LibraryIdentity>> = {
-    andy: {
-        id: 'andy',
-        libraryName: "Andy's Library",
-        wordmark: 'Shade Library',
-        tagline: 'My home library, made easier to explore.',
-        palette: 'shade',
-        typographyAccent: 'literary',
-        assets: { header: shadeHeader, hero: shadeHero },
-        motifs: ['paper', 'wood', 'brass'],
-        personalityCopy: {
-            homeQuote: true,
-            emptyCatalog: null,
-        },
-        seasonalVariants: [],
-    },
-    dalmo: {
-        id: 'dalmo',
-        libraryName: "Dalmo's Library",
-        wordmark: "Dalmo's Library",
-        tagline: null,
-        palette: 'dalmo',
-        typographyAccent: 'clean',
-        assets: { header: dalmoHeader, hero: dalmoHero },
-        motifs: ['paper', 'sacred-geometry', 'multilingual-script'],
-        personalityCopy: {
-            homeQuote: false,
-            emptyCatalog: null,
-        },
-        seasonalVariants: [],
-    },
-    jamie: {
-        id: 'jamie',
-        libraryName: "Jamie's Library",
-        wordmark: "Jamie's Library",
-        tagline: "What's the vibe?",
-        palette: 'jamie',
-        typographyAccent: 'warm',
-        assets: { header: jamiesHeader, hero: jamiesHero },
-        motifs: ['monstera', 'parrot', 'disco-ball'],
-        personalityCopy: {
-            homeQuote: false,
-            emptyCatalog: null,
-        },
-        seasonalVariants: [],
-    },
-}
-
-export const NEUTRAL_LIBRARY_IDENTITY: LibraryIdentity = {
-    id: 'unknown',
-    libraryName: 'Library',
-    wordmark: 'Library',
-    tagline: null,
-    palette: 'neutral',
-    typographyAccent: 'neutral',
-    assets: { header: null, hero: null },
-    motifs: [],
-    personalityCopy: {
-        homeQuote: false,
-        emptyCatalog: null,
-    },
-    seasonalVariants: [],
-}
+const identities = Object.fromEntries(
+    Object.entries(TENANT_BRANDING).map(([id, identity]) => [id, resolveAssets(identity)]),
+) as Record<LibraryId, LibraryIdentity>
 
 export function getKnownLibraryIdentity(id: LibraryId): LibraryIdentity {
-    return IDENTITIES[id]
+    return identities[id]
 }
 
-export function getLibraryIdentity(
-    id: LibraryId | null | undefined,
-): LibraryIdentity {
-    return id ? IDENTITIES[id] : NEUTRAL_LIBRARY_IDENTITY
+export function getLibraryIdentity(id: LibraryId | null | undefined): LibraryIdentity {
+    return id ? identities[id] : NEUTRAL_LIBRARY_IDENTITY
 }

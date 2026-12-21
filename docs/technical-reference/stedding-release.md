@@ -17,3 +17,5 @@ The archive retains root-level `index.html`, `config.js`, and static assets. It 
 `stedding-frontend.json` with the build version and the frontend OpenAPI snapshot. The backend-owned pair assessor
 compares this snapshot with the actual packaged backend and exercises the archive in Chromium. The existing host
 installer continues to replace `config.js`. The existing GitHub lane continues to use `make publish`.
+
+PWA hosting, tenant routing and asset retention requirements are documented in [pwa.md](pwa.md).

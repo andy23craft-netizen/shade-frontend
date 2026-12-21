@@ -2826,7 +2826,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pngjs@npm:^5.0.0":
+"pngjs@npm:5.0.0, pngjs@npm:^5.0.0":
   version: 5.0.0
   resolution: "pngjs@npm:5.0.0"
   checksum: 10c0/c074d8a94fb75e2defa8021e85356bf7849688af7d8ce9995b7394d57cd1a777b272cfb7c4bce08b8d10e71e708e7717c81fd553a413f21840c548ec9d4893c6
@@ -3154,6 +3154,7 @@ __metadata:
     globals: "npm:^17.9.0"
     jsdom: "npm:^30.0.1"
     openapi-typescript: "npm:^7.13.0"
+    pngjs: "npm:5.0.0"
     qr-code-styling: "npm:^1.9.2"
     qrcode: "npm:^1.5.4"
     react: "npm:^19.2.8"

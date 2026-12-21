@@ -1,7 +1,7 @@
+import { TENANT_BRANDING } from './tenantBranding'
 export const DEFAULT_LOCAL_LIBRARY_HOST = 'andy.localhost'
 
 import {
-    getKnownLibraryIdentity,
     getLibraryIdentity,
     type LibraryId,
 } from './libraryIdentity'
@@ -14,43 +14,11 @@ export interface LibraryContext {
     wordmark: string
 }
 
-const LIBRARIES: Readonly<Record<LibraryId, LibraryContext>> = {
-    andy: {
-        id: 'andy',
-        name: getKnownLibraryIdentity('andy').libraryName,
-        wordmark: getKnownLibraryIdentity('andy').wordmark,
-    },
-    dalmo: {
-        id: 'dalmo',
-        name: getKnownLibraryIdentity('dalmo').libraryName,
-        wordmark: getKnownLibraryIdentity('dalmo').wordmark,
-    },
-    jamie: {
-        id: 'jamie',
-        name: getKnownLibraryIdentity('jamie').libraryName,
-        wordmark: getKnownLibraryIdentity('jamie').wordmark,
-    },
-}
-
-const PUBLIC_HOST_ALIASES: Readonly<Record<string, LibraryId>> = {
-    'shade.library.spir.es': 'andy',
-}
-
-const LIBRARY_FAVICONS: Readonly<Record<LibraryId, string>> = {
-    andy: '/favicon-shade.png',
-    dalmo: '/favicon-dalmo.png',
-    jamie: '/favicon-jamie.png',
-}
-
-const LIBRARY_COVER_MARKS: Readonly<Record<LibraryId, string>> = {
-    andy: 'SL',
-    dalmo: 'DL',
-    jamie: 'JL',
-}
-
-function isLibraryId(value: string): value is LibraryId {
-    return Object.hasOwn(LIBRARIES, value)
-}
+const LIBRARIES = Object.fromEntries(
+    Object.entries(TENANT_BRANDING).map(([id, identity]) => [
+        id, { id: id as LibraryId, name: identity.libraryName, wordmark: identity.wordmark },
+    ]),
+) as Record<LibraryId, LibraryContext>
 
 export function resolveLibraryContext(
     hostname: string,
@@ -60,23 +28,14 @@ export function resolveLibraryContext(
         .toLowerCase()
         .replace(/\.$/u, '')
 
-    if (
-        normalizedHostname === 'localhost' ||
-        normalizedHostname === '127.0.0.1'
-    ) {
-        return LIBRARIES.andy
+    for (const [id, identity] of Object.entries(TENANT_BRANDING)) {
+        if (identity.aliases.includes(normalizedHostname) ||
+            identity.hosts.includes(normalizedHostname) ||
+            identity.hosts.includes(normalizedHostname.split('.')[0] ?? '')) {
+            return LIBRARIES[id as LibraryId]
+        }
     }
-
-    const aliasedLibraryId = PUBLIC_HOST_ALIASES[normalizedHostname]
-    if (aliasedLibraryId) {
-        return LIBRARIES[aliasedLibraryId]
-    }
-
-    const [libraryId = ''] = normalizedHostname.split('.')
-
-    return isLibraryId(libraryId)
-        ? LIBRARIES[libraryId]
-        : null
+    return null
 }
 
 export function applyLibraryTheme(
@@ -133,7 +92,7 @@ export function applyLibraryFavicon(
     if (!context) return
 
     const icon = target.head.querySelector<HTMLLinkElement>('link[rel~="icon"]')
-    if (icon) icon.href = LIBRARY_FAVICONS[context.id]
+    if (icon) icon.href = TENANT_BRANDING[context.id].favicon
 }
 
 export function getLibraryDisplayName(
@@ -145,5 +104,5 @@ export function getLibraryDisplayName(
 export function getLibraryCoverMark(
     context: LibraryContext | null,
 ): string {
-    return context ? LIBRARY_COVER_MARKS[context.id] : 'SL'
+    return context ? TENANT_BRANDING[context.id].coverMark : 'SL'
 }

@@ -11224,3 +11224,11 @@
 .quote-library-list .button-row {
   flex-wrap: wrap;
 }
+
+.pwa-update, .pwa-guidance {
+    padding: .5rem;
+}
+.pwa-update button, .pwa-guidance summary {
+    min-height: 44px;
+    cursor: pointer;
+}

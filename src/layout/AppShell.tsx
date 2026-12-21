@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef } from 'react'
+import { PwaControls } from '../features/pwa/PwaControls'
 import {
     NavLink,
     Outlet,
@@ -215,6 +216,7 @@ export function AppShell() {
         </span>
 
                     <span>{releaseLabel}</span>
+                    <PwaControls />
                 </div>
             </footer>
         </div>

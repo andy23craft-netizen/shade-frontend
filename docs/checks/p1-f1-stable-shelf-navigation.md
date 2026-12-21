@@ -1,6 +1,12 @@
 # P1-F1 - Stable shelf navigation
 
-**Status:** Implemented and validated locally
+## Qualification boundary
+
+Local Phase 1 implementation is complete. The frozen contract remains unchanged. P1-I1/I2/I3 provide local integration evidence; Marvin P1-M1 requires deployed runtime, isolation, transport, credential and recovery qualification. P1-A1 separately requires an actual NFC tag and reference phone. Do not treat local checks as deployed acceptance.
+
+**Remaining qualification:** Verify deployed stable shelf navigation, rename behavior and unauthorized outcomes. Actual tag and reference-phone acceptance belongs to P1-A1.
+
+**Status:** Implemented and validated locally; deployment qualification pending  
 
 **Owner:** Shade Frontend
 

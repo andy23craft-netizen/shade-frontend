@@ -1,6 +1,12 @@
 # P1-F2 - Contextual pickers and interrupted-mutation recovery
 
-**Status:** Implemented locally against `p1-c1-freeze-2` and B1 OpenAPI 1.15.3
+## Qualification boundary
+
+Local Phase 1 implementation is complete. The frozen contract remains unchanged. P1-I1/I2/I3 provide local integration evidence; Marvin P1-M1 requires deployed runtime, isolation, transport, credential and recovery qualification. P1-A1 separately requires an actual NFC tag and reference phone. Do not treat local checks as deployed acceptance.
+
+**Remaining qualification:** Verify deployed contextual pickers and interrupted-mutation recovery with approved qualification data. Preserve explicit submission and no automatic replay.
+
+**Status:** Implemented and validated locally; deployment qualification pending  
 
 **Owner:** Shade Frontend
 
