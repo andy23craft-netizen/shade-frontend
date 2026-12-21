@@ -9,6 +9,9 @@ import { resolveLibraryContext } from '../../../config/libraryContext'
 import { formatShelfCommonNameForDisplay } from '../../shelves/shelfDisplay'
 import { GuidedSetupActions } from '../../library/components/GuidedSetupActions'
 import { AlbumVocabularyPicker } from '../components/AlbumForm'
+import type { BulkAlbumImportRequest } from '../../../api/apiTypes'
+import { DraftGate } from '../../mutationRecovery/DraftGate'
+import { useBlockedSubmissionIds, useDurableSubmission, useSubmissionEvidence } from '../../mutationRecovery/useDurableSubmission'
 import { albumBulkStorageKey, albumCatalogStateLabel, albumLookupStatusLabel, canImportAlbum, discardLegacyUnscopedAlbumBulkSession, draftFromAlbumLookup, emptyAlbumDraft, loadAlbumBulkSession, type AlbumBulkQueueItem, type AlbumCaptureKind } from '../albumBulkAddModel'
 
 const AlbumBarcodeCameraScanner = lazy(() => import('../../scanning/IsbnCameraScanner').then(module => ({ default: module.AlbumBarcodeCameraScanner })))
@@ -21,6 +24,13 @@ const parseManualArtists = (value: string) => value.split(/\s*(?:;|&)\s*/).map(n
 const statusDetail = (item: AlbumBulkQueueItem) => item.saveDetail ?? (item.result?.catalog_state ? albumCatalogStateLabel(item.result.catalog_state) : albumLookupStatusLabel(item.status))
 
 export function AlbumBulkAddPage() {
+    const [params] = useSearchParams()
+    return <DraftGate key={params.get('shelf_id') ?? ''} storageKey={albumBulkStorageKey(window.location.hostname)} requestedId={params.get('shelf_id')}>
+        {(destination, revision) => <AlbumBulkIntake key={revision} requestedId={destination} />}
+    </DraftGate>
+}
+
+function AlbumBulkIntake({ requestedId }: { requestedId: string | null }) {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
     const setupShelfName = searchParams.get('setup') === '1'
@@ -29,8 +39,15 @@ export function AlbumBulkAddPage() {
     const storageKey = albumBulkStorageKey(window.location.hostname)
     const [discardedLegacySession] = useState(() => discardLegacyUnscopedAlbumBulkSession(window.localStorage))
     const [initialSession] = useState(() => loadAlbumBulkSession(window.localStorage, storageKey))
+    const [scope, setScope] = useState(() => initialSession?.scope ?? crypto.randomUUID())
+    const [shelfId, setShelfId] = useState(() => requestedId ?? initialSession?.shelfId ?? '')
+    const submit = useDurableSubmission()
+    const { ids: blocked, available: evidenceAvailable } = useBlockedSubmissionIds(scope, 'albums')
+    const { records } = useSubmissionEvidence()
+    const successful = new Set(records.filter(record => record.scope === scope && record.shelfId === shelfId && record.payload.kind === 'albums')
+        .flatMap(record => record.outcomes.filter(item => item.state === 'success').map(item => item.id)))
     const [shelfName, setShelfName] = useState(setupShelfName || initialSession?.shelfName || '')
-    const [started, setStarted] = useState(Boolean(setupShelfName) || initialSession?.started || false)
+    const [started, setStarted] = useState(Boolean(requestedId || setupShelfName) || initialSession?.started || false)
     const [queue, setQueue] = useState<AlbumBulkQueueItem[]>(initialSession?.queue ?? [])
     const sequence = useRef(initialSession?.nextSequence ?? 1)
     const [kind, setKind] = useState<AlbumCaptureKind>('barcode')
@@ -55,12 +72,26 @@ export function AlbumBulkAddPage() {
 
     const assignableShelves = (shelves.data ?? []).filter(shelf => shelf.common_name !== 'removed')
     const pendingLookup = queue.filter(item => item.status === 'queued').slice(0, MAX_ITEMS)
-    const importable = useMemo(() => queue.filter(canImportAlbum), [queue])
-    const hasUnresolved = queue.some(item => item.saveStatus !== 'created' && item.saveStatus !== 'wishlist_acquired')
+    const importable = useMemo(() => queue.filter(item => !blocked.has(item.clientItemId) && canImportAlbum(item)), [queue, blocked])
+    const hasUnresolved = queue.some(item => !successful.has(item.clientItemId) && item.saveStatus !== 'created' && item.saveStatus !== 'wishlist_acquired')
 
     useEffect(() => {
-        window.localStorage.setItem(storageKey, JSON.stringify({ shelfName, started, queue, nextSequence: sequence.current }))
-    }, [queue, shelfName, started, storageKey])
+        const timer = window.setTimeout(() => {
+            if (!shelfId && shelfName && !requestedId) {
+                const match = shelves.data?.find(shelf => shelf.common_name === shelfName)
+                if (match) setShelfId(match.shelf_id)
+            }
+            const selected = shelves.data?.find(shelf => shelf.shelf_id === shelfId)
+            if (selected && selected.common_name !== shelfName) setShelfName(selected.common_name)
+        }, 0)
+        return () => window.clearTimeout(timer)
+    }, [shelfId, shelfName, requestedId, shelves.data])
+
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify({ scope, shelfId, shelfName, started, queue, nextSequence: sequence.current }))
+        } catch { /* Pre-dispatch persistence reports storage failures. */ }
+    }, [queue, shelfName, shelfId, scope, started, storageKey])
 
     useEffect(() => {
         const protect = (event: BeforeUnloadEvent) => { if (started && hasUnresolved) event.preventDefault() }
@@ -119,23 +150,35 @@ export function AlbumBulkAddPage() {
     const save = async () => {
         setError(null)
         try {
-            const response = await importer.mutateAsync({ shelf_name: shelfName, items: importable.map(item => ({ client_item_id: item.clientItemId, action: item.result?.catalog_state === 'wishlist' ? 'acquire_wishlist' : 'create', existing_album_id: item.result?.catalog_state === 'wishlist' ? item.result.catalog_album_ids?.[0] ?? null : null, allow_duplicate: item.draft.allowDuplicate, album: { title: item.draft.title.trim(), person_ids: item.draft.artistIds, genre_ids: item.draft.genreIds, media_format: item.draft.mediaFormat, barcode: item.draft.barcode || null, discogs_release_id: item.draft.discogsReleaseId || null, musicbrainz_release_id: item.draft.musicbrainzReleaseId || null, label: item.draft.label || null, release_date: item.draft.releaseDate || null } })) })
-            setQueue(current => current.map(item => { const result = response.items.find(saved => saved.client_item_id === item.clientItemId); return result ? { ...item, saveStatus: result.status, saveDetail: result.detail ?? result.error_code ?? undefined } : item }))
-            setMessage(`${response.created_count + response.wishlist_acquired_count} album${response.created_count + response.wishlist_acquired_count === 1 ? '' : 's'} saved. ${response.failed_count ? `${response.failed_count} still need attention.` : ''}`)
+            if (!evidenceAvailable || !shelfId) throw new Error('Select a valid destination and verify saved evidence.')
+            const request: BulkAlbumImportRequest = { shelf_id: shelfId, items: importable.map(item => ({ client_item_id: item.clientItemId, action: item.result?.catalog_state === 'wishlist' ? 'acquire_wishlist' : 'create', existing_album_id: item.result?.catalog_state === 'wishlist' ? item.result.catalog_album_ids?.[0] ?? null : null, allow_duplicate: item.draft.allowDuplicate, album: { title: item.draft.title.trim(), person_ids: item.draft.artistIds, genre_ids: item.draft.genreIds, media_format: item.draft.mediaFormat, barcode: item.draft.barcode || null, discogs_release_id: item.draft.discogsReleaseId || null, musicbrainz_release_id: item.draft.musicbrainzReleaseId || null, label: item.draft.label || null, release_date: item.draft.releaseDate || null } })) }
+            window.localStorage.setItem(storageKey, JSON.stringify({ scope, shelfId, shelfName, started, queue, nextSequence: sequence.current }))
+            const { submission } = await submit(scope, shelfId, { kind: 'albums', request }, () => importer.mutateAsync(request))
+            setQueue(current => current.map(item => {
+                const result = submission.outcomes.find(outcome => outcome.id === item.clientItemId)
+                if (!result) return item
+                return { ...item, saveStatus: result.state === 'success' ? 'created' : result.state,
+                    saveDetail: result.detail ?? (result.state === 'unknown' ? 'Outcome unknown. Review submission evidence.' : undefined) }
+            }))
+            const count = submission.outcomes.filter(item => item.state === 'success').length
+            setMessage(`${count} albums confirmed saved. Review any remaining submission evidence.`)
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'The crate could not be saved.') }
     }
-    const discard = () => { if (hasUnresolved && !window.confirm('Discard the unresolved album intake queue?')) return; window.localStorage.removeItem(storageKey); setQueue([]); setStarted(false); setShelfName(''); setMessage(null) }
-    const nextCrate = () => { if (hasUnresolved && !window.confirm('Discard unresolved albums and start the next crate?')) return; setQueue([]); setStarted(false); setShelfName(''); setMessage(null) }
+    const discard = () => { if (hasUnresolved && !window.confirm('Discard the unresolved album intake queue?')) return; window.localStorage.removeItem(storageKey); setQueue([]); setStarted(false); setShelfName(''); setShelfId(''); setScope(crypto.randomUUID()); setMessage(null) }
+    const nextCrate = () => { if (hasUnresolved && !window.confirm('Discard unresolved albums and start the next crate?')) return; setQueue([]); setStarted(false); setShelfName(''); setShelfId(''); setScope(crypto.randomUUID()); setMessage(null) }
     const finish = () => { if (hasUnresolved && !window.confirm('Discard unresolved albums and finish bulk add?')) return; window.localStorage.removeItem(storageKey); navigate('/albums') }
 
     return <section className="route-page bulk-add-page album-bulk-add-page" aria-labelledby="album-bulk-title">
         <header className="bulk-add-page__heading"><div><p className="bulk-add-page__eyebrow">Album intake · {library?.name ?? 'Library'}</p><h1 id="album-bulk-title">Build a Crate</h1></div><p>Capture up to 50 releases, review their metadata, then save every valid row independently.</p></header>
-        {!started ? <form className="bulk-add-setup" onSubmit={event => { event.preventDefault(); if (shelfName) setStarted(true) }}><h2>Choose a destination crate</h2><Field label="Destination crate"><select value={shelfName} onChange={event => setShelfName(event.target.value)} required><option value="">Select a crate</option>{assignableShelves.map(shelf => <option key={shelf.shelf_id} value={shelf.common_name}>{formatShelfCommonNameForDisplay(shelf.common_name)}</option>)}</select></Field><div className="form-actions"><Button type="submit" disabled={!shelfName}>Start capture</Button><AppLink className="button button--secondary" to="/shelves">Manage crates</AppLink></div></form> : <>
+        {!started ? <form className="bulk-add-setup" onSubmit={event => { event.preventDefault(); if (shelfId) setStarted(true) }}><h2>Choose a destination crate</h2><Field label="Destination crate"><select value={shelfId} onChange={event => {
+            const selected = assignableShelves.find(shelf => shelf.shelf_id === event.target.value)
+            setShelfId(event.target.value); setShelfName(selected?.common_name ?? '')
+        }} required><option value="">Select a crate</option>{assignableShelves.map(shelf => <option key={shelf.shelf_id} value={shelf.shelf_id}>{formatShelfCommonNameForDisplay(shelf.common_name)}</option>)}</select></Field><div className="form-actions"><Button type="submit" disabled={!shelfId}>Start capture</Button><AppLink className="button button--secondary" to="/shelves">Manage crates</AppLink></div></form> : <>
             <div className="bulk-add-session-bar"><strong>Crate: {formatShelfCommonNameForDisplay(shelfName)}</strong><Button type="button" variant="secondary" onClick={discard}>Cancel session</Button></div>
             <form className="bulk-add-capture" onSubmit={addCapture}><div><h2>Capture releases</h2><p>Barcode and Discogs inputs accept comma- or line-separated batches.</p></div><div className="bulk-add-capture__form"><Field label="Capture type"><select value={kind} onChange={event => { const next = event.target.value as AlbumCaptureKind; setKind(next); if (next !== 'barcode') setScannerOpen(false) }}><option value="barcode">Barcode</option><option value="discogs">Discogs release ID</option><option value="manual">Manual artist/title</option></select></Field>{kind === 'manual' ? <><Field label="Title"><input value={manualTitle} onChange={event => setManualTitle(event.target.value)} /></Field><Field label="Artists" helpText="Separate artists with semicolons"><input value={manualArtists} onChange={event => setManualArtists(event.target.value)} /></Field></> : <Field label={kind === 'barcode' ? 'Barcodes' : 'Discogs release IDs'}><textarea rows={3} value={capture} onChange={event => setCapture(event.target.value)} /></Field>}{kind === 'barcode' ? <Button type="button" variant="secondary" disabled={queue.length >= MAX_ITEMS} onClick={() => setScannerOpen(true)}>Scan barcode</Button> : null}<AppLink to="/catalog/image-search" variant="secondary">Search by image</AppLink><Button type="submit" mutating disabled={queue.length >= MAX_ITEMS}>Add to queue</Button></div></form>
             {scannerOpen ? <Suspense fallback={<LoadingState label="Loading camera scanner…" />}><AlbumBarcodeCameraScanner onDetected={addScannedBarcode} onCancel={() => setScannerOpen(false)} /></Suspense> : null}
             {message ? <Alert variant="info">{message}</Alert> : null}{error ? <Alert variant="error">{error}</Alert> : null}
-            <section className="bulk-add-queue"><div className="bulk-add-queue__heading"><div><h2>Review queue</h2><p>{queue.length} of {MAX_ITEMS} rows</p></div></div>{queue.length === 0 ? <p className="bulk-add-queue__empty">Capture a release to begin.</p> : <ol className="bulk-add-queue__list">{queue.map(item => <li className="bulk-add-queue-item" key={item.clientItemId}><div className="bulk-add-queue-item__main"><div><strong className="bulk-add-queue-item__title">{item.draft.title || item.value || 'Manual album'}</strong><span className="bulk-add-queue-item__isbn">{item.kind === 'manual' ? 'Manual entry' : `${item.kind === 'barcode' ? 'Barcode' : 'Discogs'}: ${item.value}`}</span></div></div><div className="bulk-add-queue-item__actions"><div className="bulk-add-queue-item__status"><span>{item.saveStatus ? item.saveStatus.replaceAll('_', ' ') : statusDetail(item)}</span></div>{item.saveStatus !== 'created' && item.saveStatus !== 'wishlist_acquired' ? <button type="button" className="bulk-add-queue-item__remove" aria-label={`Remove ${item.draft.title || item.value || 'album'} from queue`} onClick={() => removeFromQueue(item.clientItemId)}>×</button> : null}</div>
+            <section className="bulk-add-queue"><div className="bulk-add-queue__heading"><div><h2>Review queue</h2><p>{queue.length} of {MAX_ITEMS} rows</p></div></div>{queue.length === 0 ? <p className="bulk-add-queue__empty">Capture a release to begin.</p> : <ol className="bulk-add-queue__list">{queue.map(item => <li className="bulk-add-queue-item" key={item.clientItemId}><div className="bulk-add-queue-item__main"><div><strong className="bulk-add-queue-item__title">{item.draft.title || item.value || 'Manual album'}</strong><span className="bulk-add-queue-item__isbn">{item.kind === 'manual' ? 'Manual entry' : `${item.kind === 'barcode' ? 'Barcode' : 'Discogs'}: ${item.value}`}</span></div></div><div className="bulk-add-queue-item__actions"><div className="bulk-add-queue-item__status"><span>{successful.has(item.clientItemId) ? 'Saved' : blocked.has(item.clientItemId) ? 'Outcome unknown' : item.saveStatus ? item.saveStatus.replaceAll('_', ' ') : statusDetail(item)}</span></div>{item.saveStatus !== 'created' && item.saveStatus !== 'wishlist_acquired' ? <button type="button" className="bulk-add-queue-item__remove" aria-label={`Remove ${item.draft.title || item.value || 'album'} from queue`} onClick={() => removeFromQueue(item.clientItemId)}>×</button> : null}</div>
                 {(item.status === 'looking_up' || item.status === 'queued') ? <p className="bulk-add-queue-item__detail" aria-live="polite">{albumLookupStatusLabel(item.status)}…</p> : <div className="bulk-add-review"><Field label="Title"><input value={item.draft.title} aria-invalid={!item.draft.title.trim()} onChange={event => updateDraft(item.clientItemId, { title: event.target.value })} /></Field><Field label="Format"><select value={item.draft.mediaFormat} onChange={event => updateDraft(item.clientItemId, { mediaFormat: event.target.value as typeof item.draft.mediaFormat })}>{FORMATS.map(format => <option key={format}>{format}</option>)}</select></Field><AlbumVocabularyPicker label="Artists" options={artists.data.items.map(artist => ({ id: artist.person_id, name: displayArtist(artist) }))} selectedIds={item.draft.artistIds} onChange={artistIds => updateDraft(item.clientItemId, { artistIds })} onAdd={() => void addCanonicalArtist(item.clientItemId)} /><AlbumVocabularyPicker label="Genres" options={genres.data.map(genre => ({ id: genre.genre_id, name: genre.name }))} selectedIds={item.draft.genreIds} onChange={genreIds => updateDraft(item.clientItemId, { genreIds })} onAdd={() => void addCanonicalGenre(item.clientItemId)} /><Field label="Label"><input value={item.draft.label} onChange={event => updateDraft(item.clientItemId, { label: event.target.value })} /></Field><Field label="Release date"><input value={item.draft.releaseDate} onChange={event => updateDraft(item.clientItemId, { releaseDate: event.target.value })} /></Field>
                     {item.draft.artistNames.some(name => !artists.data.items.some(a => normalizeName(displayArtist(a)) === normalizeName(name))) ? <Alert variant="warning">Resolve lookup artists to canonical artist records before import: {item.draft.artistNames.join(', ')}.</Alert> : null}
                     {item.result?.catalog_state === 'wishlist' ? <label className="bulk-add-review__wishlist"><input type="checkbox" checked={item.draft.acquireWishlist} onChange={event => updateDraft(item.clientItemId, { acquireWishlist: event.target.checked })} /> Acquire the existing wishlist copy</label> : null}
@@ -143,7 +186,7 @@ export function AlbumBulkAddPage() {
                     {item.result?.catalog_state === 'ambiguous' ? <Alert variant="warning">This catalog match must be resolved outside Bulk Add before it can be saved.</Alert> : null}
                     {item.result?.catalog_state === 'unshelved' ? <Alert variant="warning">This album already exists without a crate or wishlist membership. {item.result.catalog_album_ids?.length === 1 ? <AppLink className="bulk-add-review__resolution-link" to={`/albums/${item.result.catalog_album_ids[0]}`}>Open the album to add it to a wishlist.</AppLink> : 'Resolve the matching catalog record outside Bulk Add.'}</Alert> : null}
                     {item.saveDetail ? <Alert variant="error">{item.saveDetail}</Alert> : null}<Button type="button" variant="secondary" onClick={() => retry(item.clientItemId)}>Retry lookup</Button></div>}</li>)}</ol>}</section>
-            <div className="bulk-add-save"><Button type="button" mutating disabled={!importable.length || importer.isPending} onClick={() => void save()}>{importer.isPending ? 'Saving…' : `Save Crate (${importable.length})`}</Button></div>
+            <div className="bulk-add-save"><Button type="button" mutating disabled={!importable.length || importer.isPending || !evidenceAvailable || !assignableShelves.some(shelf => shelf.shelf_id === shelfId)} onClick={() => void save()}>{importer.isPending ? 'Saving…' : `Save Crate (${importable.length})`}</Button></div>
             {queue.some(item => item.saveStatus === 'created' || item.saveStatus === 'wishlist_acquired') ? <div className="bulk-add-complete-actions"><Button type="button" variant="secondary" onClick={nextCrate}>Start Next Crate</Button><Button type="button" onClick={finish}>Finish Bulk Add</Button></div> : null}
             <GuidedSetupActions media="album" hasUnresolved={hasUnresolved} />
         </>}

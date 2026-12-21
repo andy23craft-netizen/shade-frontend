@@ -1,5 +1,13 @@
 import { lazy } from 'react'
 
+export const MutationRecoveryPage = lazy(() =>
+    import('../features/mutationRecovery/MutationRecoveryPage').then(module => ({ default: module.MutationRecoveryPage })),
+)
+
+export const ShelfBrowsePage = lazy(() =>
+    import('../features/shelves/routes/ShelfBrowsePage').then(module => ({ default: module.ShelfBrowsePage })),
+)
+
 export const HomePage = lazy(() =>
     import('../features/home/routes/HomePage').then(
         (module) => ({

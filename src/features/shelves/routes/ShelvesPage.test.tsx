@@ -126,6 +126,8 @@ vi.mock('../../../hooks/useInfiniteScrollTrigger', () => ({
 
 const sampleShelves: ShelfRead[] = [
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-unknown',
         common_name: 'unknown',
         location: null,
@@ -134,6 +136,8 @@ const sampleShelves: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-removed',
         common_name: 'removed',
         location: null,
@@ -142,6 +146,8 @@ const sampleShelves: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-liz',
         common_name: 'liz_tbr',
         location: 'Office',
@@ -156,6 +162,8 @@ function makeShelf(
     index: number,
 ): ShelfRead {
     return {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: `shelf-${index}`,
         common_name: commonName,
         location: null,
@@ -327,7 +335,7 @@ describe('ShelvesPage', () => {
             }),
         ).toHaveAttribute(
             'href',
-            '/books/shelf/unknown',
+            '/books/shelf-id/shelf-unknown',
         )
 
         const lizRow = screen
@@ -346,7 +354,7 @@ describe('ShelvesPage', () => {
             }),
         ).toHaveAttribute(
             'href',
-            '/books/shelf/liz_tbr',
+            '/books/shelf-id/shelf-liz',
         )
 
         expect(
@@ -505,6 +513,8 @@ describe('ShelvesPage', () => {
         mockCreateMutate.mockImplementation(
             (_body, options) => {
                 options?.onSuccess?.({
+                    is_system: false,
+                    is_physical_location: false,
                     shelf_id: 'shelf-new',
                     common_name: 'new_shelf',
                     location: null,

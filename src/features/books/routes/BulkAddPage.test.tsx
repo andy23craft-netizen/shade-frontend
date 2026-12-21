@@ -53,6 +53,20 @@ let categoriesPending = false
 let categoriesError: unknown = null
 let lookupPending = false
 
+vi.mock('../../mutationRecovery/useDurableSubmission', () => ({
+    useBlockedSubmissionIds: () => ({ ids: new Set(), available: true }),
+    useSubmissionEvidence: () => ({ records: [], available: true }),
+    useDurableSubmission: () => async (_scope: string, _id: string, _payload: unknown, send: () => Promise<{
+        items: Array<{ client_item_id: string; status: string; detail?: string }>
+    }>) => {
+        const response = await send()
+        return { response, submission: { outcomes: response.items.map(item => ({
+            id: item.client_item_id, state: ['created', 'wishlist_acquired'].includes(item.status) ? 'success' : 'failure',
+            detail: item.detail,
+        })) } }
+    },
+}))
+
 vi.mock('../../../api/shelvesQueries', () => ({
     useShelves: () => ({
         data: shelvesData,
@@ -124,6 +138,8 @@ vi.mock('../../library/components/GuidedSetupActions', () => ({
 
 const shelves: ShelfRead[] = [
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-a3',
         common_name: 'a3',
         location: null,
@@ -132,6 +148,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-unknown',
         common_name: 'unknown',
         location: null,
@@ -140,6 +158,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-removed',
         common_name: 'removed',
         location: null,
@@ -148,6 +168,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-b1',
         common_name: 'b1',
         location: null,
@@ -619,7 +641,7 @@ describe('BulkAddPage', () => {
             expect(
                 mockImportMutateAsync,
             ).toHaveBeenCalledWith({
-                shelf_name: 'a3',
+                shelf_id: 'shelf-a3',
                 acquisition_source:
                     'Shelf intake',
                 items: [
@@ -775,7 +797,7 @@ describe('BulkAddPage', () => {
             expect(
                 mockImportMutateAsync,
             ).toHaveBeenCalledWith({
-                shelf_name: 'a3',
+                shelf_id: 'shelf-a3',
                 acquisition_source:
                     'Shelf intake',
                 items: [
@@ -1018,7 +1040,7 @@ describe('BulkAddPage', () => {
             expect(
                 mockImportMutateAsync,
             ).toHaveBeenCalledWith({
-                shelf_name: 'a3',
+                shelf_id: 'shelf-a3',
                 acquisition_source:
                     'Shelf intake',
                 items: [
@@ -1278,6 +1300,7 @@ describe('BulkAddPage', () => {
             (options: unknown) => {
                 const query = options as {
                     shelfName?: string
+                    shelfId?: string
                     enabled?: boolean
                 }
 
@@ -1286,7 +1309,7 @@ describe('BulkAddPage', () => {
                         pages: [
                             {
                                 total:
-                                    query.shelfName === 'a3' &&
+                                    (query.shelfName === 'a3' || query.shelfId === 'shelf-a3') &&
                                     query.enabled
                                         ? 23
                                         : 0,
@@ -1368,7 +1391,7 @@ describe('BulkAddPage', () => {
         )
 
         expect(openSpy).toHaveBeenCalledWith(
-            '/books?shelf_name=a3&bulk_rebalance=1',
+            '/books/shelf-id/shelf-a3',
             '_blank',
         )
     })

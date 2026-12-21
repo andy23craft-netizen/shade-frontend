@@ -9,6 +9,7 @@ import { displayMediaFormat, formatAlbumArtists } from '../albumDisplay'
 import { flattenAlbumPages, parseAlbumListParams, updateAlbumListParams, type AlbumListFilters, type AlbumSortBy } from '../albumsListModel'
 import { AddAlbumToWishlistControl } from '../../wishlists/components/AddAlbumToWishlistControl'
 import { useAuth } from '../../auth/useAuth'
+import type { ShelfContextRead } from '../../../api/apiTypes'
 
 const AlbumBarcodeCameraScanner = lazy(() => import('../../scanning/IsbnCameraScanner').then(module => ({ default: module.AlbumBarcodeCameraScanner })))
 
@@ -39,13 +40,17 @@ function AlbumBrowseLayout({ controls, children }: { controls: ReactNode; childr
     return <div className="album-browser"><aside className="album-browser__rail" aria-label="Album browse controls"><h2>Browse</h2>{controls}</aside><div className="album-browser__mobile"><button type="button" className="books-toolbar__mobile-toggle album-browser__mobile-toggle" aria-expanded={mobileOpen} aria-controls="album-browser-mobile-controls" onClick={() => setMobileOpen(open => !open)}><span className="books-toolbar__mobile-toggle-label">Filters &amp; search <span aria-hidden="true">{mobileOpen ? '▴' : '▾'}</span></span><span className="books-toolbar__mobile-toggle-hint">{mobileOpen ? 'Tap to collapse controls' : 'Tap to expand controls'}</span></button><div id="album-browser-mobile-controls" className={mobileOpen ? 'album-browser__mobile-controls album-browser__mobile-controls--open' : 'album-browser__mobile-controls'}>{controls}</div></div><div className="album-browser__results">{children}</div></div>
 }
 
-export function AlbumsPage() {
+export function AlbumsPage({ shelfContext }: { shelfContext?: ShelfContextRead } = {}) {
     const { isAdmin } = useAuth()
     const location = useLocation()
     const navigate = useNavigate()
     const [params, setParams] = useSearchParams()
     const filters = parseAlbumListParams(params)
-    const query = useInfiniteAlbums(filters)
+    const query = useInfiniteAlbums({
+        ...filters,
+        shelfId: shelfContext?.shelf_id,
+        shelfName: shelfContext ? params.get('shelf_name') ?? undefined : undefined,
+    })
     const genresQuery = useGenres(true)
     const albums = flattenAlbumPages(query.data?.pages)
     const total = query.data?.pages[0]?.total ?? 0
@@ -57,7 +62,7 @@ export function AlbumsPage() {
     const [selectedAlbumIds, setSelectedAlbumIds] = useState<Set<string>>(new Set())
     const previousFilterIdentity = useRef(params.toString())
     const change = (updates: Partial<AlbumListFilters>) => setParams(updateAlbumListParams(params, updates), { replace: true })
-    const clear = () => setParams(new URLSearchParams(), { replace: true })
+    const clear = () => setParams(shelfContext ? { media: 'albums' } : {}, { replace: true })
     const controls = <AlbumControls filters={filters} genres={genresQuery.data ?? []} onChange={change} onClear={clear} onScanBarcode={() => setScannerOpen(true)} />
 
     useEffect(() => {

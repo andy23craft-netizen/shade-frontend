@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import type {
     AuthorRead,
     BookCategoryRead,
@@ -239,6 +240,8 @@ export function makeLoan(
 }
 
 export const lifecycleShelf: ShelfRead = {
+    is_system: false,
+    is_physical_location: false,
     shelf_id: 'shelf-a1',
     common_name: 'a1',
     location: 'Living room',
@@ -327,6 +330,7 @@ function listBooks(
         .map((value) => value.trim())
         .filter((value) => value !== '')
     const shelfName = url.searchParams.get('shelf_name')
+    const shelfId = url.searchParams.get('shelf_id')
     const placementState =
         url.searchParams.get('placement_state')
     const sortBy = url.searchParams.get('sortBy')
@@ -383,6 +387,10 @@ function listBooks(
         books = books.filter(
             (book) => book.shelf_name === shelfName,
         )
+    }
+    if (shelfId !== null) {
+        const shelf = state.shelves.find((entry) => entry.shelf_id === shelfId)
+        books = books.filter((book) => shelf && book.shelf_name === shelf.common_name)
     }
 
     if (placementState !== null) {
@@ -1004,6 +1012,31 @@ export async function installMockApi(
                 return
             }
 
+            const shelfContextMatch = url.pathname.match(/^\/shelves\/([^/]+)$/)
+            if (method === 'GET' && shelfContextMatch) {
+                const id = decodeURIComponent(shelfContextMatch[1])
+                const shelf = state.shelves.find((entry) => entry.shelf_id === id)
+                await fulfillJson(route, shelf
+                    ? { body: {
+                        shelf_id: shelf.shelf_id,
+                        common_name: shelf.common_name,
+                        is_system: shelf.is_system,
+                        is_physical_location: shelf.is_physical_location,
+                    } }
+                    : { status: 404, body: { detail: 'Shelf not found' } })
+                return
+            }
+
+            if (method === 'GET' && url.pathname === '/albums') {
+                const shelfId = url.searchParams.get('shelf_id')
+                if (shelfId !== null && !state.shelves.some((shelf) => shelf.shelf_id === shelfId)) {
+                    await fulfillJson(route, { status: 404, body: { detail: 'Shelf not found' } })
+                } else {
+                    await fulfillJson(route, { body: { items: [], total: 0 } })
+                }
+                return
+            }
+
             if (
                 method === 'POST' &&
                 url.pathname === '/shelves'
@@ -1011,7 +1044,9 @@ export async function installMockApi(
                 const body = readRequestBody(route)
                 const commonName = typeof body.common_name === 'string' ? body.common_name.trim() : ''
                 const shelf: ShelfRead = {
-                    shelf_id: `shelf-${state.shelves.length + 1}`,
+                    is_system: false,
+                    is_physical_location: body.is_physical_location === true,
+                    shelf_id: randomUUID(),
                     common_name: commonName,
                     location: typeof body.location === 'string' ? body.location : null,
                     description: typeof body.description === 'string' ? body.description : null,
@@ -1212,6 +1247,11 @@ export async function installMockApi(
                 method === 'GET' &&
                 url.pathname === '/books'
             ) {
+                const shelfId = url.searchParams.get('shelf_id')
+                if (shelfId !== null && !state.shelves.some((shelf) => shelf.shelf_id === shelfId)) {
+                    await fulfillJson(route, { status: 404, body: { detail: 'Shelf not found' } })
+                    return
+                }
                 await fulfillJson(route, {
                     body: listBooks(
                         state,

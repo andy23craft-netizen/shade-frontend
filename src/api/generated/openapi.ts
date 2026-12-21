@@ -1531,7 +1531,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Shelf Context */
+        get: operations["shelf_context_shelves__shelf_id__get"];
         put?: never;
         post?: never;
         /** Delete Shelf */
@@ -2444,8 +2445,10 @@ export interface components {
         BulkAlbumImportRequest: {
             /** Items */
             items: components["schemas"]["BulkAlbumImportItemRequest"][];
+            /** Shelf Id */
+            shelf_id?: string | null;
             /** Shelf Name */
-            shelf_name: string;
+            shelf_name?: string | null;
         };
         /** BulkAlbumImportResponse */
         BulkAlbumImportResponse: {
@@ -2455,6 +2458,8 @@ export interface components {
             failed_count: number;
             /** Items */
             items: components["schemas"]["BulkAlbumImportItemResult"][];
+            /** Shelf Id */
+            shelf_id: string;
             /** Submitted Count */
             submitted_count: number;
             /** Succeeded Count */
@@ -2593,8 +2598,10 @@ export interface components {
             acquisition_source?: string | null;
             /** Items */
             items: components["schemas"]["BulkBookImportItemRequest"][];
+            /** Shelf Id */
+            shelf_id?: string | null;
             /** Shelf Name */
-            shelf_name: string;
+            shelf_name?: string | null;
         };
         /** BulkBookImportResponse */
         BulkBookImportResponse: {
@@ -2604,6 +2611,8 @@ export interface components {
             failed_count: number;
             /** Items */
             items: components["schemas"]["BulkBookImportItemResult"][];
+            /** Shelf Id */
+            shelf_id: string;
             /** Submitted Count */
             submitted_count: number;
             /** Succeeded Count */
@@ -2677,8 +2686,10 @@ export interface components {
         BulkShelfMoveRequest: {
             /** Book Ids */
             book_ids: string[];
+            /** Shelf Id */
+            shelf_id?: string | null;
             /** Shelf Name */
-            shelf_name: string;
+            shelf_name?: string | null;
         };
         /** BulkShelfMoveResponse */
         BulkShelfMoveResponse: {
@@ -2686,6 +2697,8 @@ export interface components {
             book_ids: string[];
             /** Moved Count */
             moved_count: number;
+            /** Shelf Id */
+            shelf_id: string;
             /** Shelf Name */
             shelf_name: string;
         };
@@ -3679,12 +3692,28 @@ export interface components {
             /** Is Flagged */
             is_flagged: boolean;
         };
+        /** ShelfContextRead */
+        ShelfContextRead: {
+            /** Common Name */
+            common_name: string;
+            /** Is Physical Location */
+            is_physical_location: boolean;
+            /** Is System */
+            is_system: boolean;
+            /** Shelf Id */
+            shelf_id: string;
+        };
         /** ShelfCreate */
         ShelfCreate: {
             /** Common Name */
             common_name: string;
             /** Description */
             description?: string | null;
+            /**
+             * Is Physical Location
+             * @default false
+             */
+            is_physical_location: boolean;
             /** Location */
             location?: string | null;
         };
@@ -3696,6 +3725,10 @@ export interface components {
             created_date: string;
             /** Description */
             description?: string | null;
+            /** Is Physical Location */
+            is_physical_location: boolean;
+            /** Is System */
+            is_system: boolean;
             /** Location */
             location?: string | null;
             /** Shelf Id */
@@ -3719,6 +3752,11 @@ export interface components {
             common_name?: string | null;
             /** Description */
             description?: string | null;
+            /**
+             * Is Physical Location
+             * @default false
+             */
+            is_physical_location: boolean;
             /** Location */
             location?: string | null;
         };
@@ -3952,6 +3990,8 @@ export interface operations {
     list_albums_albums_get: {
         parameters: {
             query?: {
+                shelf_id?: string | null;
+                shelf_name?: string | null;
                 search?: string | null;
                 artist?: string | null;
                 title?: string | null;
@@ -5128,6 +5168,7 @@ export interface operations {
                 updated_date_max?: string | null;
                 category_id?: string[] | null;
                 shelf_name?: string | null;
+                shelf_id?: string | null;
                 placement_state?: components["schemas"]["PlacementState"] | null;
                 /** @description Omitted keeps legacy shelved-only listing; all includes unshelved EPUB-only books; physical selects physical inventory; epub selects asset-associated books. Composes with explicit placement_state and all other filters, pagination, and sorting. */
                 format?: components["schemas"]["BookCatalogFormat"] | null;
@@ -10864,6 +10905,66 @@ export interface operations {
             };
             /** @description State conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelf_context_shelves__shelf_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Forwarded-Host"?: string | null;
+            };
+            path: {
+                shelf_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfContextRead"];
+                };
+            };
+            /** @description Malformed or missing identifier */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Authentication failure */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

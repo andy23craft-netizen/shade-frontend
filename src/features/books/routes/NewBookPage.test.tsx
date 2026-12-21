@@ -34,6 +34,8 @@ const mockExistingCopiesRefetch = vi.fn()
 
 const TEST_SHELVES: ShelfRead[] = [
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'id-unknown',
         common_name: 'unknown',
         location: null,
@@ -42,6 +44,8 @@ const TEST_SHELVES: ShelfRead[] = [
         updated_date: '2026-01-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'id-a1',
         common_name: 'a1',
         location: null,

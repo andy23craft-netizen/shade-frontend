@@ -1,6 +1,6 @@
 # P1-F1 - Stable shelf navigation
 
-**Status:** Ready for fixture-based development
+**Status:** Implemented and validated locally
 
 **Owner:** Shade Frontend
 
@@ -23,13 +23,13 @@ the old name. Ordinary browsing remains available independently of Kinbote.
   `shade-backend:docs/technical-reference/kinbote/p1-c1-freeze-2.md` and its manifest.
 - Parent `stedding:planning/shade/implementation-plan.md` (PLAN-02). The original tickets retain later-phase work.
 
-## Current behavior
+## Previous behavior
 
 `bookBrowseUrl.ts` and `BooksPage` resolve `/books/shelf/:shelfToken` by name. Shelf showcase links use
 `common_name`. Shelf list records contain IDs, but `shelvesApi` lacks the single-shelf context GET.
 Existing authentication, query handling and mobile catalog layouts can be extended.
 
-## Remaining work
+## Implementation scope
 
 - Add an unambiguous ID-addressed browser route and generate stable links from shelf IDs. Preserve legacy
   name browsing independently. Never resolve a failed UUID through a name or cached label.
@@ -42,6 +42,28 @@ Existing authentication, query handling and mobile catalog layouts can be extend
   Ordinary context reads must not trigger a Kinbote probe.
 - Develop against frozen fixtures immediately. Adopt implemented OpenAPI and regenerate types when B1
   publishes the contract through the established workflow.
+
+## Local implementation
+
+The stable browser route is `/books/shelf-id/:shelfId`. Shelf links use the ID, and the route reads
+`GET /shelves/{shelf_id}` before requesting books or albums with `shelf_id`. The Albums link selects
+`media=albums` on the same route. Existing `/books/shelf/:shelfToken` name links remain independent.
+An invalid or unavailable ID never falls back to a name. Recovery links retain the current library
+and the sign-in dialog leaves the intended URL in place.
+
+The client uses the implemented OpenAPI 1.15.3 snapshot and generated types. Shelf classification
+describes a declaration only. Catalog placement does not establish physical presence. No Kinbote
+request or mutation is part of resolving a shelf link.
+
+## Local validation
+
+- Lint, TypeScript, deterministic client generation, build and bundle-size checks passed.
+- Vitest coverage passed 1,441 tests. Playwright passed 25 tests with 5 live tests skipped.
+- The focused shelf navigation suite passed 4 tests, including 320px keyboard navigation,
+  rename and name reuse, history, denial and sign-in recovery.
+- The standard `make check` stops at `api:check` because generated types differ from the Git index.
+  Repeated generation produced the same SHA-256. Remaining checks ran independently.
+- Private integration, deployment and actual tag/phone acceptance remain separate gates.
 
 ## Acceptance criteria
 

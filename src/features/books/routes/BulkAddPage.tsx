@@ -53,6 +53,10 @@ import {
     isPreIsbnPublicationDate,
 } from '../components/bookFormModel'
 import { ExistingBookCopyLink } from '../components/ExistingBookCopyLink'
+import type { BulkBookImportRequest } from '../../../api/apiTypes'
+import { DraftGate } from '../../mutationRecovery/DraftGate'
+import { shelfIdBrowsePath } from '../bookBrowseUrl'
+import { useBlockedSubmissionIds, useDurableSubmission, useSubmissionEvidence } from '../../mutationRecovery/useDurableSubmission'
 
 const BULK_LOOKUP_MAX_ITEMS = 50
 const BULK_IMPORT_MAX_ITEMS = 50
@@ -379,15 +383,26 @@ function reviewStatusLabel(
 }
 
 export function BulkAddPage() {
+    const [params] = useSearchParams()
+    const storageKey = bookBulkStorageKey(window.location.hostname)
+    return <DraftGate key={params.get('shelf_id') ?? ''} storageKey={storageKey} requestedId={params.get('shelf_id')}>
+        {(destination, revision) => <BookBulkIntake key={revision} requestedId={destination} />}
+    </DraftGate>
+}
+
+function BookBulkIntake({ requestedId }: { requestedId: string | null }) {
     const [searchParams] = useSearchParams()
     const setupShelfName = searchParams.get('setup') === '1'
         ? searchParams.get('shelf_name')?.trim() ?? ''
         : ''
     const setupMode = searchParams.get('setup') === '1'
     const bookStorageKey = bookBulkStorageKey(window.location.hostname)
-    const [restoredSession] = useState(() => setupMode
-        ? loadBookBulkSession(window.localStorage, bookStorageKey)
-        : null)
+    const [restoredSession] = useState(() => loadBookBulkSession(window.localStorage, bookStorageKey))
+    const [scope, setScope] = useState(() => restoredSession?.scope ?? crypto.randomUUID())
+    const [shelfId, setShelfId] = useState(() => requestedId ?? restoredSession?.shelfId ?? '')
+    const submit = useDurableSubmission()
+    const { records } = useSubmissionEvidence()
+    const { ids: blocked, available: evidenceAvailable } = useBlockedSubmissionIds(scope, 'books')
     const navigate = useNavigate()
     const shelvesQuery = useShelves()
     const categoriesQuery = useCategories()
@@ -426,7 +441,7 @@ export function BulkAddPage() {
     const [
         sessionStarted,
         setSessionStarted,
-    ] = useState(Boolean(setupShelfName) || restoredSession?.sessionStarted || false)
+    ] = useState(Boolean(requestedId || setupShelfName) || restoredSession?.sessionStarted || false)
 
     const [
         cancelShelfOpen,
@@ -451,7 +466,7 @@ export function BulkAddPage() {
     >(restoredSession?.drafts ?? {})
 
     const [
-        savedIds,
+        localSavedIds,
         setSavedIds,
     ] = useState<Set<string>>(
         () => new Set(restoredSession?.savedIds ?? []),
@@ -519,6 +534,7 @@ export function BulkAddPage() {
         setRebalancePrompt,
     ] = useState<{
         shelfName: string
+        shelfId: string
         existingCount: number
     } | null>(null)
 
@@ -548,8 +564,8 @@ export function BulkAddPage() {
     }
 
     const selectedShelfBooksQuery = useInfiniteBooks({
-        shelfName: shelfName || undefined,
-        enabled: sessionStarted && Boolean(shelfName),
+        shelfId: shelfId || undefined,
+        enabled: sessionStarted && Boolean(shelfId),
     })
 
     const rebalanceShelfBooksQuery = useInfiniteBooks({
@@ -588,16 +604,32 @@ export function BulkAddPage() {
         [shelvesQuery.data],
     )
 
-    const selectedShelf =
-        assignableShelves.find(
-            (shelf) =>
-                shelf.common_name === shelfName,
-        )
+    const savedIds = useMemo(() => new Set([
+        ...localSavedIds,
+        ...records.filter(record => record.scope === scope && record.shelfId === shelfId && record.payload.kind === 'books')
+            .flatMap(record => record.outcomes.filter(item => item.state === 'success').map(item => item.id)),
+    ]), [localSavedIds, records, scope, shelfId])
+
+    const selectedShelf = shelfId
+        ? assignableShelves.find(shelf => shelf.shelf_id === shelfId)
+        : !requestedId ? assignableShelves.find(shelf => shelf.common_name === shelfName) : undefined
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            if (!shelfId && shelfName && !requestedId) {
+                const match = assignableShelves.find(shelf => shelf.common_name === shelfName)
+                if (match) setShelfId(match.shelf_id)
+            }
+            if (selectedShelf && selectedShelf.common_name !== shelfName) setShelfName(selectedShelf.common_name)
+        }, 0)
+        return () => window.clearTimeout(timer)
+    }, [shelfId, shelfName, requestedId, assignableShelves, selectedShelf])
 
     useEffect(() => {
-        if (!setupMode) return
+        try {
         saveBookBulkSession(window.localStorage, bookStorageKey, {
             version: 1,
+            scope,
+            shelfId,
             shelfName,
             acquisitionSource,
             sessionStarted,
@@ -607,6 +639,7 @@ export function BulkAddPage() {
             importErrors: [...importErrors],
             nextClientSequence: nextClientIdRef.current,
         })
+        } catch { /* The synchronous pre-dispatch save reports storage failures. */ }
     }, [
         acquisitionSource,
         bookStorageKey,
@@ -617,6 +650,8 @@ export function BulkAddPage() {
         sessionStarted,
         setupMode,
         shelfName,
+        shelfId,
+        scope,
     ])
 
     const categories = useMemo(() => {
@@ -648,7 +683,7 @@ export function BulkAddPage() {
     const saveEligibleItems = useMemo(
         () =>
             queue.filter((item) =>
-                isSaveEligible(
+                !blocked.has(item.clientItemId) && isSaveEligible(
                     item,
                     drafts[item.clientItemId],
                     savedIds,
@@ -658,6 +693,7 @@ export function BulkAddPage() {
             drafts,
             queue,
             savedIds,
+            blocked,
         ],
     )
 
@@ -939,7 +975,12 @@ export function BulkAddPage() {
 
     function openShelfRebalance(
         targetShelfName: string,
+        targetShelfId?: string,
     ) {
+        if (targetShelfId) {
+            window.open(shelfIdBrowsePath(targetShelfId), '_blank')
+            return
+        }
         const params = new URLSearchParams({
             shelf_name: targetShelfName,
             bulk_rebalance: '1',
@@ -1000,12 +1041,12 @@ export function BulkAddPage() {
             return
         }
 
-        const targetShelfName =
-            activeRebalancePrompt.shelfName
+        const targetShelfName = activeRebalancePrompt.shelfName
+        const targetShelfId = 'shelfId' in activeRebalancePrompt ? activeRebalancePrompt.shelfId : undefined
 
         setRebalancePrompt(null)
         setRebalanceCheck(null)
-        openShelfRebalance(targetShelfName)
+        openShelfRebalance(targetShelfName, targetShelfId)
     }
 
     function cancelRebalance() {
@@ -1018,7 +1059,7 @@ export function BulkAddPage() {
     ) {
         event.preventDefault()
 
-        if (!shelfName) {
+        if (!shelfName || !shelfId) {
             return
         }
 
@@ -1276,10 +1317,8 @@ export function BulkAddPage() {
                         BULK_IMPORT_MAX_ITEMS,
                     )
 
-                const response =
-                    await importBooks({
-                        shelf_name:
-                        shelfName,
+                const request: BulkBookImportRequest = {
+                        shelf_id: shelfId,
                         acquisition_source:
                             acquisitionSource.trim() ||
                             null,
@@ -1375,7 +1414,15 @@ export function BulkAddPage() {
                                 }
                             },
                         ),
-                    })
+                    }
+                if (!evidenceAvailable || !shelfId) throw new Error('Select a valid destination and verify saved evidence.')
+                // Save the current draft synchronously before dispatch, including edits since the last render.
+                saveBookBulkSession(window.localStorage, bookStorageKey, {
+                    version: 1, scope, shelfId, shelfName, acquisitionSource, sessionStarted,
+                    queue, drafts, savedIds: [...savedIds], importErrors: [...importErrors],
+                    nextClientSequence: nextClientIdRef.current,
+                })
+                const { submission } = await submit(scope, shelfId, { kind: 'books', request }, () => importBooks(request))
 
                 const successfulIds =
                     new Set<string>()
@@ -1386,31 +1433,16 @@ export function BulkAddPage() {
                         string
                     >()
 
-                for (
-                    const result
-                    of response.items
-                    ) {
-                    if (
-                        result.status ===
-                        'created' ||
-                        result.status ===
-                        'wishlist_acquired'
-                    ) {
-                        successfulIds.add(
-                            result.client_item_id,
-                        )
+                for (const result of submission.outcomes) {
+                    if (result.state === 'success') {
+                        successfulIds.add(result.id)
                         succeeded += 1
-                        continue
+                    } else {
+                        failed += 1
+                        failedMessages.set(result.id, result.state === 'unknown'
+                            ? 'Outcome unknown. Review submission evidence before taking further action.'
+                            : result.detail ?? 'This item could not be saved.')
                     }
-
-                    failed += 1
-
-                    failedMessages.set(
-                        result.client_item_id,
-                        result.detail ??
-                        result.error_code ??
-                        'This item could not be saved.',
-                    )
                 }
 
                 if (
@@ -1496,6 +1528,7 @@ export function BulkAddPage() {
             ) {
                 setRebalancePrompt({
                     shelfName,
+                    shelfId,
                     existingCount: preSaveShelfCount,
                 })
             }
@@ -1520,6 +1553,8 @@ export function BulkAddPage() {
 
     function resetShelfSession() {
         setShelfName('')
+        setShelfId('')
+        setScope(crypto.randomUUID())
         setAcquisitionSource('')
         setSessionStarted(false)
         setIsbnInput('')
@@ -1581,6 +1616,7 @@ export function BulkAddPage() {
             ),
         )
         setSavedIds(new Set())
+        setShelfId('')
         setShelfName('')
         setSessionStarted(false)
         setSaveMessage(null)
@@ -1624,6 +1660,7 @@ export function BulkAddPage() {
             return
         }
 
+        window.localStorage.removeItem(bookStorageKey)
         navigate('/collection/manage')
     }
 
@@ -1696,11 +1733,9 @@ export function BulkAddPage() {
                             onChange={(
                                 event,
                             ) => {
-                                setShelfName(
-                                    event
-                                        .target
-                                        .value,
-                                )
+                                const name = event.target.value
+                                setShelfName(name)
+                                setShelfId(assignableShelves.find(shelf => shelf.common_name === name)?.shelf_id ?? '')
                             }}
                             required
                         >
@@ -2126,7 +2161,7 @@ export function BulkAddPage() {
                                         <div className="bulk-add-queue-item__actions">
                                             <div className="bulk-add-queue-item__status">
                                                 <span>
-                                                    {reviewStatusLabel(
+                                                    {blocked.has(item.clientItemId) && !saved ? 'Outcome unknown' : reviewStatusLabel(
                                                         item,
                                                         draft,
                                                         savedIds,
@@ -2708,7 +2743,7 @@ export function BulkAddPage() {
                             variant="primary"
                             mutating
                             disabled={
-                                isSaving ||
+                                isSaving || !selectedShelf || !evidenceAvailable ||
                                 saveEligibleItems.length ===
                                 0
                             }

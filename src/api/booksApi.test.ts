@@ -45,6 +45,23 @@ function createMockClient() {
 }
 
 describe('createBooksApi', () => {
+    it('sends shelf identity and name together with other filters and pagination', async () => {
+        const client = createMockClient()
+        await createBooksApi(client).list({
+            shelfId: '550e8400-e29b-41d4-a716-446655440000',
+            shelfName: 'a1',
+            title: 'Dune',
+            skip: 12,
+            take: 12,
+        })
+        const [url] = vi.mocked(client.getJson).mock.calls[0]
+        const params = new URL(url, 'https://example.test').searchParams
+        expect(params.get('shelf_id')).toBe('550e8400-e29b-41d4-a716-446655440000')
+        expect(params.get('shelf_name')).toBe('a1')
+        expect(params.get('title')).toBe('Dune')
+        expect(params.get('skip')).toBe('12')
+        expect(params.get('take')).toBe('12')
+    })
     it('refreshes a book summary through the dedicated lifecycle endpoint', async () => {
         const client = createMockClient()
         vi.mocked(client.requestJson).mockResolvedValue({ availability_state: 'available', summary: 'A summary.' })
@@ -1179,6 +1196,7 @@ describe('createBooksApi', () => {
         }
 
         const response: BulkBookImportResponse = {
+            shelf_id: 'shelf-1',
             submitted_count: 2,
             succeeded_count: 2,
             failed_count: 0,
@@ -1225,6 +1243,7 @@ describe('createBooksApi', () => {
 
         vi.mocked(client.requestJson)
             .mockResolvedValue({
+                shelf_id: 'shelf-1',
                 submitted_count: 0,
                 succeeded_count: 0,
                 failed_count: 0,
@@ -1286,6 +1305,7 @@ describe('createBooksApi', () => {
             }
 
             const response: BulkShelfMoveResponse = {
+                shelf_id: 'shelf-1',
                 book_ids: [
                     'book-1',
                     'book-2',
@@ -1326,6 +1346,7 @@ describe('createBooksApi', () => {
         'strips undocumented fields from bulk shelf move requests',
         async () => {
             const response: BulkShelfMoveResponse = {
+                shelf_id: 'shelf-1',
                 book_ids: ['book-1'],
                 moved_count: 1,
                 shelf_name: 'a1',

@@ -174,14 +174,15 @@ export type CategoryUpdate =
 export type BookCategoryRead =
     Schemas['BookCategoryRead']
 
-export type ShelfCreate =
-    Schemas['ShelfCreate']
+export type ShelfCreate = Omit<Schemas['ShelfCreate'], 'is_physical_location'> &
+    Partial<Pick<Schemas['ShelfCreate'], 'is_physical_location'>>
 
-export type ShelfUpdate =
-    Schemas['ShelfUpdate']
+export type ShelfUpdate = Omit<Schemas['ShelfUpdate'], 'is_physical_location'> &
+    Partial<Pick<Schemas['ShelfUpdate'], 'is_physical_location'>>
 
 export type ShelfRead =
     Schemas['ShelfRead']
+export type ShelfContextRead = Schemas['ShelfContextRead']
 
 export type AuthorCreate =
     Schemas['PersonCreate']

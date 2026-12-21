@@ -12,7 +12,7 @@ import {
     useHardwareIsbnScanner,
 } from './useHardwareIsbnScanner'
 
-export function useCollectionIsbnJump(): void {
+export function useCollectionIsbnJump(enabled = true): void {
     const navigate = useNavigate()
     const {
         apiClient,
@@ -21,6 +21,7 @@ export function useCollectionIsbnJump(): void {
     const isResolvingRef = useRef(false)
 
     useHardwareIsbnScanner({
+        enabled,
         ignoreEditableTargets: true,
         preventDefaultWhenConsumed: true,
         onDetected: (isbn) => {

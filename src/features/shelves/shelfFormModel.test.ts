@@ -21,6 +21,8 @@ function makeShelf(
         Pick<ShelfRead, 'shelf_id' | 'common_name'>,
 ): ShelfRead {
     return {
+        is_system: false,
+        is_physical_location: false,
         location: null,
         description: null,
         created_date: '2026-01-01T00:00:00Z',

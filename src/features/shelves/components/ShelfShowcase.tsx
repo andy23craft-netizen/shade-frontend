@@ -22,7 +22,7 @@ import {
 import {
     formatShelfCommonNameForDisplay,
 } from '../shelfDisplay'
-import { shelfBrowsePath } from '../../books/bookBrowseUrl'
+import { shelfIdBrowsePath } from '../../books/bookBrowseUrl'
 
 const SHELF_PREVIEW_SIZE = 12
 const SCROLL_AMOUNT = 420
@@ -164,7 +164,7 @@ export function ShelfShowcase({
     }, [])
 
     const booksQuery = useBooks({
-        shelfName: shelf.common_name,
+        shelfId: shelf.shelf_id,
         skip: 0,
         take: SHELF_PREVIEW_SIZE,
         sortBy: 'title',
@@ -234,7 +234,7 @@ export function ShelfShowcase({
         })
     }
 
-    const shelfUrl = shelfBrowsePath(shelf.common_name)
+    const shelfUrl = shelfIdBrowsePath(shelf.shelf_id)
 
     return (
         <article

@@ -15,6 +15,8 @@ import {
 
 const shelves: ShelfRead[] = [
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-a1',
         common_name: 'a1',
         description: null,
@@ -23,6 +25,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-08-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-unknown',
         common_name: 'unknown',
         description: null,
@@ -31,6 +35,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-08-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-removed',
         common_name: 'removed',
         description: null,

@@ -1,9 +1,11 @@
+import { shelfSelector } from './shelfSelector'
 import type { createApiClient } from './apiClient'
 import type { ApiCallOptions } from './apiCallOptions'
 import type { AlbumArtworkRefetchRequest, AlbumCreate, AlbumList, AlbumLookupResponse, AlbumRead, AlbumUpdate, BulkAlbumImportRequest, BulkAlbumImportResponse, BulkAlbumLookupRequest, BulkAlbumLookupResponse, CheckinRequest, CheckoutRequest, MarkPlayedRequest } from './apiTypes'
 
 export interface ListAlbumsOptions extends ApiCallOptions {
     search?: string; barcode?: string; genreIds?: readonly string[]
+    shelfId?: string; shelfName?: string
     placementState?: 'shelved' | 'unshelved'; skip?: number; take?: number; sortBy?: string; sortOrder?: string
 }
 
@@ -14,7 +16,7 @@ export function createAlbumsApi(client: ReturnType<typeof createApiClient>) {
         async list(options: ListAlbumsOptions = {}): Promise<AlbumList> {
             const params = new URLSearchParams()
             const apiSortBy = options.sortBy === 'release_date' ? 'releaseDate' : options.sortBy === 'creation_date' ? 'creationDate' : options.sortBy
-            const strings = { search: options.search, barcode: options.barcode, placement_state: options.placementState, sortBy: apiSortBy, sortOrder: options.sortOrder }
+            const strings = { search: options.search, barcode: options.barcode, shelf_id: options.shelfId, shelf_name: options.shelfName, placement_state: options.placementState, sortBy: apiSortBy, sortOrder: options.sortOrder }
             for (const [name, value] of Object.entries(strings)) if (value?.trim()) params.set(name, value.trim())
             for (const genreId of options.genreIds ?? []) if (genreId.trim()) params.append('genre_id', genreId.trim())
             if (options.skip !== undefined) params.set('skip', String(options.skip))
@@ -31,7 +33,7 @@ export function createAlbumsApi(client: ReturnType<typeof createApiClient>) {
             return client.getJson<AlbumLookupResponse>(`/albums/lookup?${params}`, signalOptions(options.signal))
         },
         bulkLookup: (request: BulkAlbumLookupRequest) => client.requestJson<BulkAlbumLookupResponse>('/albums/bulk/lookup', { method: 'POST', body: request }),
-        bulkImport: (request: BulkAlbumImportRequest) => client.requestJson<BulkAlbumImportResponse>('/albums/bulk/import', { method: 'POST', body: request }),
+        bulkImport: (request: BulkAlbumImportRequest) => client.requestJson<BulkAlbumImportResponse>('/albums/bulk/import', { method: 'POST', body: { ...shelfSelector(request), items: request.items } }),
         checkout: (id: string, request: CheckoutRequest) => client.requestJson<AlbumRead>(`/albums/${encodeURIComponent(id)}/checkout`, { method: 'POST', body: request }),
         checkin: (id: string, request: CheckinRequest) => client.requestJson<AlbumRead>(`/albums/${encodeURIComponent(id)}/checkin`, { method: 'POST', body: request }),
         markPlayed: (id: string, request: MarkPlayedRequest = {}) => client.requestJson<AlbumRead>(`/albums/${encodeURIComponent(id)}/mark-played`, { method: 'POST', body: request }),

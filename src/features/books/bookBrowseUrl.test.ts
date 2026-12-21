@@ -12,7 +12,7 @@ describe('bookBrowseUrl', () => {
         { category_id: 'category-1', name: 'Science fiction', slug: 'sci-fi', created_date: '2026-01-01T00:00:00Z', updated_date: '2026-01-01T00:00:00Z' },
     ]
     const shelves = [
-        { shelf_id: 'shelf-1', common_name: 'North Étagère', description: null, created_date: '2026-01-01T00:00:00Z', updated_date: '2026-01-01T00:00:00Z' },
+        { is_system: false, is_physical_location: false, shelf_id: 'shelf-1', common_name: 'North Étagère', description: null, created_date: '2026-01-01T00:00:00Z', updated_date: '2026-01-01T00:00:00Z' },
     ]
 
     it('encodes human-readable route tokens', () => {

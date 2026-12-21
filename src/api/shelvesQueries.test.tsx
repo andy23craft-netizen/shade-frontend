@@ -87,6 +87,8 @@ function createWrapper() {
 }
 
 const sampleShelf: ShelfRead = {
+    is_system: false,
+    is_physical_location: false,
     shelf_id: 'shelf-1',
     common_name: 'a1',
     location: null,

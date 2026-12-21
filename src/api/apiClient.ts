@@ -204,6 +204,7 @@ export function createApiClient({
             authenticated &&
             !preserveAuthOnUnauthorized
         ) {
+            const errorResponse = await parseErrorResponse(response)
             onUnauthorized?.(requestToken)
 
             throwRequestFailure(
@@ -212,6 +213,7 @@ export function createApiClient({
                     status: response.status,
                     message:
                         'API access was rejected.',
+                    detail: errorResponse.detail,
                 }),
             )
         }

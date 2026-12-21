@@ -2,6 +2,7 @@ import {
     useId,
     useMemo,
     useState,
+    useRef,
 } from 'react'
 
 import {
@@ -23,10 +24,13 @@ import {
     formatShelfCommonNameForDisplay,
     shelfCommonNameById,
 } from '../../shelves/shelfDisplay'
+import { useBlockedSubmissionIds, useDurableSubmission } from '../../mutationRecovery/useDurableSubmission'
+import { AppLink } from '../../../components'
 
 export interface BulkMoveToShelfControlProps {
     selectedBookIds: readonly string[]
     onSuccess: (response: BulkShelfMoveResponse) => void
+    destinationShelfId?: string
 }
 
 function errorMessage(error: unknown): string {
@@ -40,13 +44,17 @@ function errorMessage(error: unknown): string {
 export function BulkMoveToShelfControl({
                                            selectedBookIds,
                                            onSuccess,
+                                           destinationShelfId,
                                        }: BulkMoveToShelfControlProps) {
     const shelfSelectId = useId()
 
     const [
         selectedShelfId,
         setSelectedShelfId,
-    ] = useState('')
+    ] = useState(destinationShelfId ?? '')
+    const inFlight = useRef(false)
+    const submit = useDurableSubmission()
+    const { ids: blocked, available } = useBlockedSubmissionIds('book-move', 'move')
 
     const [
         confirmationOpen,
@@ -97,6 +105,7 @@ export function BulkMoveToShelfControl({
     const canPrepareMove =
         selectedCount > 0 &&
         selectedShelfName !== undefined &&
+        available && !selectedBookIds.some(id => blocked.has(id)) &&
         !moveMutation.isPending
 
     function handleOpenConfirmation() {
@@ -118,27 +127,26 @@ export function BulkMoveToShelfControl({
         setError(null)
     }
 
-    function handleConfirmMove() {
+    async function handleConfirmMove() {
         if (
             selectedShelfName === undefined ||
             selectedBookIds.length === 0 ||
-            moveMutation.isPending
+            !canPrepareMove || inFlight.current
         ) {
             return
         }
 
         setError(null)
 
-        moveMutation.mutate(
-            {
-                book_ids: [
-                    ...selectedBookIds,
-                ],
-                shelf_name:
-                selectedShelfName,
-            },
-            {
-                onSuccess: (response) => {
+        inFlight.current = true
+        try {
+            const request = { book_ids: [...new Set(selectedBookIds)], shelf_id: selectedShelfId }
+            const { response, submission } = await submit('book-move', selectedShelfId,
+                { kind: 'move', request }, () => moveMutation.mutateAsync(request))
+            if (!submission.outcomes.every(item => item.state === 'success')) {
+                setError('Some move outcomes are unknown. Review submission evidence before continuing.')
+                return
+            }
                     const destination =
                         formatShelfCommonNameForDisplay(
                             response.shelf_name,
@@ -157,16 +165,11 @@ export function BulkMoveToShelfControl({
                     )
 
                     onSuccess(response)
-                },
-                onError: (mutationError) => {
-                    setError(
-                        errorMessage(
-                            mutationError,
-                        ),
-                    )
-                },
-            },
-        )
+        } catch (cause) {
+            setError(errorMessage(cause))
+        } finally {
+            inFlight.current = false
+        }
     }
 
     if (selectedCount === 0) {
@@ -303,7 +306,7 @@ export function BulkMoveToShelfControl({
                 cancelDisabled={
                     moveMutation.isPending
                 }
-                onConfirm={handleConfirmMove}
+                onConfirm={() => void handleConfirmMove()}
                 onCancel={
                     handleCancelConfirmation
                 }
@@ -329,6 +332,9 @@ export function BulkMoveToShelfControl({
                         {error}
                     </Alert>
                 ) : null}
+                {selectedBookIds.some(id => blocked.has(id)) ? <p>
+                    A previous move has an unknown outcome. <AppLink to="/mutation-recovery">Review submission evidence</AppLink>
+                </p> : null}
             </ConfirmationDialog>
         </div>
     )

@@ -33,6 +33,8 @@ function createMockClient(): ReturnType<
 }
 
 const sampleShelf: ShelfRead = {
+    is_system: false,
+    is_physical_location: false,
     shelf_id: 'shelf-a1',
     common_name: 'a1',
     location: 'Living room',
@@ -46,9 +48,25 @@ describe('createShelvesApi', () => {
         vi.restoreAllMocks()
     })
 
+    it('reads the frozen viewer context by ID', async () => {
+        const client = createMockClient()
+        const context = {
+            shelf_id: '550e8400-e29b-41d4-a716-446655440000',
+            common_name: 'a1',
+            is_system: false,
+            is_physical_location: true,
+        }
+        vi.mocked(client.getJson).mockResolvedValue(context)
+        const signal = new AbortController().signal
+        await expect(createShelvesApi(client).get(context.shelf_id, { signal })).resolves.toEqual(context)
+        expect(client.getJson).toHaveBeenCalledWith(`/shelves/${context.shelf_id}`, { signal })
+    })
+
     it('lists shelves as a plain array without pagination params', async () => {
         const shelves: ShelfRead[] = [
             {
+                is_system: false,
+                is_physical_location: false,
                 shelf_id: 'shelf-unknown',
                 common_name: 'unknown',
                 location: null,

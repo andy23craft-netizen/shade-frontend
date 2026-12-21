@@ -232,6 +232,8 @@ describe('BooksPage', () => {
         mockUseShelves.mockReturnValue({
             data: [
                 {
+                    is_system: false,
+                    is_physical_location: false,
                     shelf_id: 'shelf-a3',
                     common_name: 'a3',
                     location: null,
@@ -240,6 +242,8 @@ describe('BooksPage', () => {
                     updated_date: '2026-01-01T00:00:00Z',
                 },
                 {
+                    is_system: false,
+                    is_physical_location: false,
                     shelf_id: 'shelf-removed',
                     common_name: 'removed',
                     location: null,
@@ -1121,14 +1125,7 @@ describe('BooksPage', () => {
 
         expect(
             screen.getByTestId('location'),
-        ).toHaveTextContent('/books/shelf/a3')
-        expect(
-            mockUseInfiniteBooks,
-        ).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                shelfName: 'a3',
-            }),
-        )
+        ).toHaveTextContent('/books/shelf-id/shelf-a3')
     })
 
     it('filters EPUBs and shows EPUB-only books in the catalog', () => {

@@ -65,6 +65,8 @@ describe('API transport types', () => {
 
     it('preserves ShelfRead transport field names', () => {
         const shelf = {
+            is_system: false,
+            is_physical_location: false,
             shelf_id: 'shelf-1',
             common_name: 'a1',
             location: 'Living room',

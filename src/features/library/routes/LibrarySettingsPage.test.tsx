@@ -6,10 +6,10 @@ import { LibrarySettingsPage } from './LibrarySettingsPage'
 const mutate = vi.fn(), reset = vi.fn(), settingsRefetch = vi.fn(), shelvesRefetch = vi.fn()
 const settingsState = { data: { enable_loans: true, book_tbr_shelf_ids: ['shelf-tbr'], reserved_shelf_id: null as string | null }, isPending: false, isError: false, error: null as unknown, refetch: settingsRefetch }
 const shelvesState = { data: [
-    { shelf_id: 'system-unknown', common_name: 'unknown', created_date: '', updated_date: '' },
-    { shelf_id: 'system-removed', common_name: 'removed', created_date: '', updated_date: '' },
-    { shelf_id: 'shelf-tbr', common_name: 'new_name_after_rename', created_date: '', updated_date: '' },
-    { shelf_id: 'shelf-reserved', common_name: 'front_desk', created_date: '', updated_date: '' },
+    { is_system: false, is_physical_location: false, shelf_id: 'system-unknown', common_name: 'unknown', created_date: '', updated_date: '' },
+    { is_system: false, is_physical_location: false, shelf_id: 'system-removed', common_name: 'removed', created_date: '', updated_date: '' },
+    { is_system: false, is_physical_location: false, shelf_id: 'shelf-tbr', common_name: 'new_name_after_rename', created_date: '', updated_date: '' },
+    { is_system: false, is_physical_location: false, shelf_id: 'shelf-reserved', common_name: 'front_desk', created_date: '', updated_date: '' },
 ], isPending: false, isError: false, error: null as unknown, refetch: shelvesRefetch }
 const mutationState = { mutate, reset, isPending: false, isError: false, isSuccess: false, error: null as unknown }
 

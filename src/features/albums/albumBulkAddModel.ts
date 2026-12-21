@@ -31,6 +31,8 @@ export interface AlbumBulkQueueItem {
 }
 
 export interface AlbumBulkSession {
+    scope?: string
+    shelfId?: string
     shelfName: string
     started: boolean
     queue: AlbumBulkQueueItem[]

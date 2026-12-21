@@ -8,6 +8,8 @@ import { queryKeys } from './queryKeys'
 const cleanOptions = (options: ListAlbumsOptions) => ({
     ...(options.search?.trim() ? { search: options.search.trim() } : {}),
     ...(options.barcode?.trim() ? { barcode: options.barcode.trim() } : {}),
+    ...(options.shelfId ? { shelfId: options.shelfId } : {}),
+    ...(options.shelfName?.trim() ? { shelfName: options.shelfName.trim() } : {}),
     ...(options.genreIds?.length ? { genreIds: [...new Set(options.genreIds)].sort() } : {}),
     ...(options.placementState ? { placementState: options.placementState } : {}),
     ...(options.skip !== undefined ? { skip: options.skip } : {}),

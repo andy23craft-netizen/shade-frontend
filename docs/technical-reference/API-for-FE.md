@@ -730,7 +730,13 @@ provides batch ISBN metadata lookup with catalog classification and per-item imp
 Do not loop GET /books/lookup or POST /books when POST /books/bulk/lookup and POST /books/bulk/import cover the
 same workflow. OpenAPI defines request/response schemas; this section covers FE semantics.
 
-Choose the destination shelf before import. The bulk import request carries one shelf_name (trimmed/lowercased,
+For contextual book and album intake and book bulk move, send the destination `shelf_id` alone. The API also
+accepts legacy name-only callers. Never send both selectors. The response includes the resolved `shelf_id`.
+Shade records the exact request before dispatch and retains unknown outcomes after interrupted delivery.
+Recovery checks current catalog and wishlist state and requires explicit confirmation for a new submission.
+Current placement cannot establish whether the original request committed.
+
+Choose the destination shelf before import. The legacy bulk import request carries one shelf_name (trimmed/lowercased,
 max 32) that applies to every approved item. Optional acquisition_source at the request level is applied to each
 successful create or acquire_wishlist item.
 

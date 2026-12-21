@@ -1,3 +1,4 @@
+import { shelfSelector } from './shelfSelector'
 /* requestFields.ts */
 
 import type {
@@ -71,6 +72,7 @@ export const BOOK_UPDATE_KEYS = [
 export const BULK_SHELF_MOVE_REQUEST_KEYS = [
     'book_ids',
     'shelf_name',
+    'shelf_id',
 ] as const satisfies readonly (keyof BulkShelfMoveRequest)[]
 
 export const BOOK_CHECKOUT_REQUEST_KEYS = [
@@ -107,12 +109,14 @@ export const SHELF_CREATE_KEYS = [
     'common_name',
     'description',
     'location',
+    'is_physical_location',
 ] as const satisfies readonly (keyof ShelfCreate)[]
 
 export const SHELF_UPDATE_KEYS = [
     'common_name',
     'description',
     'location',
+    'is_physical_location',
 ] as const satisfies readonly (keyof ShelfUpdate)[]
 
 export const AUTHOR_CREATE_KEYS = [
@@ -206,10 +210,7 @@ export function pickBookUpdate(
 export function pickBulkShelfMoveRequest(
     request: BulkShelfMoveRequest,
 ): BulkShelfMoveRequest {
-    return pickDocumentedRequestFields(
-        request,
-        BULK_SHELF_MOVE_REQUEST_KEYS,
-    )
+    return { book_ids: [...request.book_ids], ...shelfSelector(request) }
 }
 
 export function pickBookCheckoutRequest(

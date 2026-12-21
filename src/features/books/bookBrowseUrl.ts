@@ -18,6 +18,14 @@ export function shelfBrowsePath(commonName: string): string {
     return `/books/shelf/${encodeURIComponent(commonName)}`
 }
 
+export function shelfIdBrowsePath(shelfId: string): string {
+    return `/books/shelf-id/${encodeURIComponent(shelfId)}`
+}
+
+export function isShelfId(value: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
 export function resolveCategoryBrowseToken(token: string, categories: readonly CategoryRead[]): CategoryRead | undefined {
     return resolveToken(token, categories, (category) => category.slug)
 }

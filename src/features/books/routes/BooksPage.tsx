@@ -61,7 +61,9 @@ import {
     resolveCategoryBrowseToken,
     resolveShelfBrowseToken,
     shelfBrowsePath,
+    shelfIdBrowsePath,
 } from '../bookBrowseUrl'
+import type { ShelfContextRead } from '../../../api/apiTypes'
 import { useAuth } from '../../auth/useAuth'
 import { bookCompletionState } from '../readerCompletionState'
 
@@ -272,9 +274,9 @@ function vanityPathToken(
     }
 }
 
-export function BooksPage() {
+export function BooksPage({ shelfContext }: { shelfContext?: ShelfContextRead } = {}) {
     const { isAdmin } = useAuth()
-    useCollectionIsbnJump()
+    useCollectionIsbnJump(!shelfContext)
 
     const location = useLocation()
     const navigate = useNavigate()
@@ -334,9 +336,12 @@ export function BooksPage() {
     const title = parseTextFilterParam(
         searchParams.get('title'),
     )
-    const shelfName = shelfPathMatch
+    const shelfName = shelfContext?.common_name ?? (shelfPathMatch
         ? shelfPathMatch.common_name
-        : parseTextFilterParam(searchParams.get('shelf_name'))
+        : parseTextFilterParam(searchParams.get('shelf_name')))
+    const shelfNameFilter = shelfContext
+        ? parseTextFilterParam(searchParams.get('shelf_name'))
+        : shelfName
     const placementState = parsePlacementStateParam(
         searchParams.get('placement_state'),
     )
@@ -348,7 +353,7 @@ export function BooksPage() {
     const profileId = parseTextFilterParam(searchParams.get('profile_id'))
     const householdProfiles = useHouseholdProfiles()
 
-    const cleanupField = parseCleanupFieldParam(
+    const cleanupField = shelfContext ? undefined : parseCleanupFieldParam(
         searchParams.get('cleanup_field'),
     )
 
@@ -356,9 +361,9 @@ export function BooksPage() {
         searchParams.get('isbn'),
     )
 
-    const isBulkRebalance =
+    const isBulkRebalance = !shelfContext &&
         searchParams.get('bulk_rebalance') === '1'
-    const isBulkReview =
+    const isBulkReview = !shelfContext &&
         searchParams.get('bulk_review') === '1'
 
     const isUnifiedSearch =
@@ -380,7 +385,8 @@ export function BooksPage() {
         author,
         title,
         isbn,
-        shelfName,
+        shelfName: shelfNameFilter,
+        shelfId: shelfContext?.shelf_id,
         placementState,
         format,
         isRead,
@@ -414,7 +420,8 @@ export function BooksPage() {
             author: undefined,
             title: author,
             isbn,
-            shelfName,
+            shelfName: shelfNameFilter,
+            shelfId: shelfContext?.shelf_id,
             placementState,
             format,
             isRead,
@@ -466,6 +473,7 @@ export function BooksPage() {
             title: title ?? null,
             isbn: isbn ?? null,
             shelfName: shelfName ?? null,
+            shelfId: shelfContext?.shelf_id ?? null,
             placementState: placementState ?? null,
             format,
             isRead: isRead ?? null,
@@ -485,6 +493,7 @@ export function BooksPage() {
 
     useEffect(() => {
         if (
+            shelfContext !== undefined ||
             cleanupField !== undefined ||
             isbn === undefined ||
             !isValidIsbn(isbn) ||
@@ -506,6 +515,7 @@ export function BooksPage() {
         )
     }, [
         cleanupField,
+        shelfContext,
         books,
         booksQuery.isSuccess,
         isbn,
@@ -594,6 +604,7 @@ export function BooksPage() {
 
             {isAdmin && isBulkSelectionMode ? (
                 <BooksBulkActions
+                    destinationShelfId={shelfContext?.shelf_id}
                     selectedBookIds={
                         bulkSelection.selectedBooks.map(
                             (book) => book.book_id,
@@ -696,7 +707,7 @@ export function BooksPage() {
                             )
                             : undefined
 
-                    if (category) {
+                    if (category && !shelfContext) {
                         const next = updateListParams(searchParams, { categoryIds: [] })
                         navigate(`${categoryBrowsePath(category.slug)}${next.size ? `?${next.toString()}` : ''}`, { replace: true })
                         return
@@ -737,7 +748,14 @@ export function BooksPage() {
 
                     if (shelf) {
                         const next = updateListParams(searchParams, { shelfName: undefined })
-                        navigate(`${shelfBrowsePath(shelf.common_name)}${next.size ? `?${next.toString()}` : ''}`, { replace: true })
+                        navigate(`${shelfIdBrowsePath(shelf.shelf_id)}${next.size ? `?${next.toString()}` : ''}`, { replace: true })
+                        return
+                    }
+
+                    if (shelfContext && !nextShelfName) {
+                        const next = updateListParams(searchParams, { shelfName: undefined })
+                        next.delete('media')
+                        navigate(`/books${next.size ? `?${next}` : ''}`, { replace: true })
                         return
                     }
 
@@ -779,7 +797,7 @@ export function BooksPage() {
                 }}
 
                 onClear={() => {
-                    if (categorySlug !== undefined || shelfToken !== undefined) {
+                    if (categorySlug !== undefined || shelfToken !== undefined || shelfContext) {
                         navigate('/books', { replace: true })
                         return
                     }
@@ -909,6 +927,12 @@ export function BooksPage() {
                         type="button"
                         variant="secondary"
                         onClick={() => {
+                            if (shelfContext) {
+                                const next = updateListParams(searchParams, { shelfName: undefined })
+                                next.delete('media')
+                                navigate(`/books${next.size ? `?${next}` : ''}`, { replace: true })
+                                return
+                            }
                             setSearchParams(
                                 updateListParams(
                                     searchParams,

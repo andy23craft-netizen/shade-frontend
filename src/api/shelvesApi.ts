@@ -1,6 +1,7 @@
 import type {
     ShelfCreate,
     ShelfRead,
+    ShelfContextRead,
     ShelfUpdate,
 } from './apiTypes'
 import type {
@@ -30,6 +31,13 @@ export function createShelvesApi(
     client: ReturnType<typeof createApiClient>,
 ) {
     return {
+        async get(shelfId: string, options: ApiCallOptions = {}): Promise<ShelfContextRead> {
+            return client.getJson<ShelfContextRead>(
+                `/shelves/${encodeURIComponent(shelfId)}`,
+                options,
+            )
+        },
+
         async list(
             options: ListShelvesOptions = {},
         ): Promise<ShelfRead[]> {

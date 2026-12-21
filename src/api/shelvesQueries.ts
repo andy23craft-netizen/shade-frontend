@@ -68,6 +68,18 @@ export function useShelves(
     })
 }
 
+export function useShelfContext(shelfId: string, enabled: boolean) {
+    const { apiClient } = useConnection()
+    const api = createShelvesApi(apiClient)
+    return useQuery({
+        queryKey: queryKeys.shelves.detail(shelfId),
+        queryFn: ({ signal }) => api.get(shelfId, { signal }),
+        enabled,
+        retry: false,
+        staleTime: 0,
+    })
+}
+
 export function useCreateShelf() {
     const {
         apiClient,

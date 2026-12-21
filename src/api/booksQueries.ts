@@ -201,6 +201,7 @@ export function useBooks(
         title?: string
         categoryIds?: readonly string[]
         shelfName?: string
+        shelfId?: string
         placementState?: PlacementState
         format?: BookCatalogFormat
         isRead?: boolean
@@ -227,6 +228,7 @@ export function useBooks(
     const title = options.title
     const categoryIds = options.categoryIds
     const shelfName = options.shelfName
+    const shelfId = options.shelfId
     const placementState = options.placementState
     const format = options.format
     const isRead = options.isRead
@@ -247,6 +249,7 @@ export function useBooks(
             title,
             categoryIds,
             shelfName,
+            shelfId,
             placementState,
             format,
             isRead,
@@ -268,6 +271,7 @@ export function useBooks(
                 title,
                 categoryIds,
                 shelfName,
+                shelfId,
                 placementState,
                 format,
                 isRead,
@@ -292,6 +296,7 @@ export function useInfiniteBooks(
         title?: string
         categoryIds?: readonly string[]
         shelfName?: string
+        shelfId?: string
         placementState?: PlacementState
         format?: BookCatalogFormat
         isRead?: boolean
@@ -317,6 +322,7 @@ export function useInfiniteBooks(
     const title = options.title
     const categoryIds = options.categoryIds
     const shelfName = options.shelfName
+    const shelfId = options.shelfId
     const placementState = options.placementState
     const format = options.format
     const isRead = options.isRead
@@ -336,6 +342,7 @@ export function useInfiniteBooks(
             title,
             categoryIds,
             shelfName,
+            shelfId,
             placementState,
             format,
             isRead,
@@ -359,6 +366,7 @@ export function useInfiniteBooks(
                 title,
                 categoryIds,
                 shelfName,
+                shelfId,
                 placementState,
                 format,
                 isRead,

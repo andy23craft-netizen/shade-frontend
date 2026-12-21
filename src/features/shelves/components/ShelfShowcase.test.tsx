@@ -42,6 +42,8 @@ vi.mock('../../books/components/BookCover', () => ({
 }))
 
 const shelf: ShelfRead = {
+    is_system: false,
+    is_physical_location: false,
     shelf_id: 'shelf-a1',
     common_name: 'a1',
     location: 'Library',
@@ -127,7 +129,7 @@ describe('ShelfShowcase', () => {
         expect(
             mockUseBooks,
         ).toHaveBeenCalledWith({
-            shelfName: 'a1',
+            shelfId: 'shelf-a1',
             skip: 0,
             take: 12,
             sortBy: 'title',
@@ -147,7 +149,7 @@ describe('ShelfShowcase', () => {
             }),
         ).toHaveAttribute(
             'href',
-            '/books/shelf/a1',
+            '/books/shelf-id/shelf-a1',
         )
 
         expect(
@@ -299,7 +301,7 @@ describe('ShelfShowcase', () => {
             }),
         ).toHaveAttribute(
             'href',
-            '/books/shelf/a1',
+            '/books/shelf-id/shelf-a1',
         )
     })
 

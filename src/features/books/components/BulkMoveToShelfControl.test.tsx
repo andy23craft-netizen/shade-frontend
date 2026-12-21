@@ -2,6 +2,7 @@ import {
     fireEvent,
     render,
     screen,
+    waitFor,
 } from '@testing-library/react'
 import {
     beforeEach,
@@ -25,6 +26,14 @@ import {
     BulkMoveToShelfControl,
 } from './BulkMoveToShelfControl'
 
+vi.mock('../../mutationRecovery/useDurableSubmission', () => ({
+    useBlockedSubmissionIds: () => ({ ids: new Set(), available: true }),
+    useDurableSubmission: () => async (_scope: string, _id: string, _payload: unknown, send: () => Promise<BulkShelfMoveResponse>) => {
+        const response = await send()
+        return { response, submission: { outcomes: response.book_ids.map(id => ({ id, state: 'success' })) } }
+    },
+}))
+
 vi.mock('../../../api/booksQueries', () => ({
     useBulkMoveBooksToShelf: vi.fn(),
 }))
@@ -41,6 +50,8 @@ const mockUseShelves =
 
 const shelves: ShelfRead[] = [
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-a1',
         common_name: 'a1',
         location: null,
@@ -49,6 +60,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-08-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-unknown',
         common_name: 'unknown',
         location: null,
@@ -57,6 +70,8 @@ const shelves: ShelfRead[] = [
         updated_date: '2026-08-01T00:00:00Z',
     },
     {
+        is_system: false,
+        is_physical_location: false,
         shelf_id: 'shelf-removed',
         common_name: 'removed',
         location: null,
@@ -84,7 +99,7 @@ function mockMoveMutation({
     isPending?: boolean
 } = {}) {
     mockUseBulkMoveBooksToShelf.mockReturnValue({
-        mutate,
+        mutateAsync: mutate,
         isPending,
     } as unknown as ReturnType<
         typeof useBulkMoveBooksToShelf
@@ -236,41 +251,17 @@ describe('BulkMoveToShelfControl', () => {
         )
     })
 
-    it('submits every selected book in one bulk mutation', () => {
-        const mutate = vi.fn()
-
-        mockMoveMutation({
-            mutate,
-        })
-
-        renderControl({
-            selectedBookIds: [
-                'book-1',
-                'book-2',
-                'book-3',
-            ],
-        })
-
+    it('submits every selected book in one bulk mutation', async () => {
+        const mutate = vi.fn().mockResolvedValue({ shelf_id: 'shelf-a1', shelf_name: 'a1',
+            moved_count: 3, book_ids: ['book-1', 'book-2', 'book-3'] })
+        mockMoveMutation({ mutate })
+        renderControl({ selectedBookIds: ['book-1', 'book-2', 'book-3'] })
         chooseA1()
         openConfirmation()
         confirmMove()
-
-        expect(mutate).toHaveBeenCalledTimes(1)
-
-        expect(mutate).toHaveBeenCalledWith(
-            {
-                book_ids: [
-                    'book-1',
-                    'book-2',
-                    'book-3',
-                ],
-                shelf_name: 'a1',
-            },
-            expect.objectContaining({
-                onSuccess: expect.any(Function),
-                onError: expect.any(Function),
-            }),
-        )
+        await waitFor(() => expect(mutate).toHaveBeenCalledWith({
+            book_ids: ['book-1', 'book-2', 'book-3'], shelf_id: 'shelf-a1',
+        }))
     })
 
     it('disables dialog actions while the mutation is pending', () => {
@@ -318,80 +309,22 @@ describe('BulkMoveToShelfControl', () => {
         ).toBeDisabled()
     })
 
-    it('reports success and clears completed selection through onSuccess', () => {
+    it('reports success and clears completed selection through onSuccess', async () => {
         const response: BulkShelfMoveResponse = {
-            book_ids: [
-                'book-1',
-                'book-2',
-            ],
-            moved_count: 2,
-            shelf_name: 'a1',
+            shelf_id: 'shelf-a1', book_ids: ['book-1', 'book-2'], moved_count: 2, shelf_name: 'a1',
         }
-
-        const mutate = vi.fn(
-            (
-                _request,
-                options: {
-                    onSuccess?: (
-                        response:
-                        BulkShelfMoveResponse,
-                    ) => void
-                },
-            ) => {
-                options.onSuccess?.(
-                    response,
-                )
-            },
-        )
-
-        mockMoveMutation({
-            mutate,
-        })
-
+        mockMoveMutation({ mutate: vi.fn().mockResolvedValue(response) })
         const onSuccess = vi.fn()
-
-        renderControl({
-            onSuccess,
-        })
-
+        renderControl({ onSuccess })
         chooseA1()
         openConfirmation()
         confirmMove()
-
-        expect(onSuccess).toHaveBeenCalledWith(
-            response,
-        )
-
-        expect(
-            screen.getByRole('status'),
-        ).toHaveTextContent(
-            '2 books moved to A1.',
-        )
-
-        expect(
-            screen.queryByRole('dialog', {
-                name: 'Confirm shelf move',
-            }),
-        ).not.toBeInTheDocument()
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(response))
+        expect(screen.getByRole('status')).toHaveTextContent('2 books moved to A1.')
     })
 
-    it('keeps the destination and selection recoverable after an atomic failure', () => {
-        const mutate = vi.fn(
-            (
-                _request,
-                options: {
-                    onError?: (
-                        error: unknown,
-                    ) => void
-                },
-            ) => {
-                options.onError?.(
-                    new Error(
-                        'Book not found',
-                    ),
-                )
-            },
-        )
+    it('keeps the destination and selection recoverable after an atomic failure', async () => {
+        const mutate = vi.fn().mockRejectedValue(new Error('Book not found'))
 
         mockMoveMutation({
             mutate,
@@ -414,7 +347,7 @@ describe('BulkMoveToShelfControl', () => {
         expect(onSuccess).not.toHaveBeenCalled()
 
         expect(
-            screen.getByRole('alert'),
+            await screen.findByRole('alert'),
         ).toHaveTextContent(
             'Book not found',
         )

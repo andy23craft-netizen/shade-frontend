@@ -1,6 +1,6 @@
 # P1-F2 - Contextual pickers and interrupted-mutation recovery
 
-**Status:** Ready for fixture-based development
+**Status:** Implemented locally against `p1-c1-freeze-2` and B1 OpenAPI 1.15.3
 
 **Owner:** Shade Frontend
 
@@ -23,13 +23,23 @@ evidence when a mutation response is interrupted.
   `shade-backend:docs/technical-reference/kinbote/p1-c1-freeze-2.md` and the browser proposal in the same directory.
 - Parent `stedding:planning/shade/implementation-plan.md` (PLAN-02). Later-phase requirements remain in Stedding.
 
-## Current behavior
+## Implementation
+
+Contextual intake and bulk move submit shelf IDs. The client records each request and its item outcomes
+before dispatch in tenant-scoped browser storage. Drafts and displaced drafts remain available after
+navigation and sign-in. The recovery page checks current state and offers an explicitly confirmed new
+submission with a destination selector. It preserves the original evidence and never replays automatically.
+
+Browser storage is local to the current browser profile. Clearing site data removes this evidence.
+Generated-ID creations can remain unresolved. Live integration and deployment acceptance remain open.
+
+## Previous behavior
 
 Bulk move selects an ID but submits a name. Book and album intake submit names. Existing intake drafts and
 item results provide a starting point, but do not preserve a durable pre-dispatch submission record or
 unknown outcomes. The shared API client reports transport and JSON failures without proving rollback.
 
-## Remaining work
+## Implemented scope
 
 - Pass shelf IDs through supported contextual book/album intake and book bulk move. Retain ordinary pickers
   and valid legacy name-only callers. Update API serialization and request-field selection to send exactly

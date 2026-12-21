@@ -7,7 +7,7 @@ const refetch = vi.fn()
 const shelvesRefetch = vi.fn()
 const createShelf = vi.fn()
 const shelvesState = {
-    data: [{ shelf_id: 'shelf-1', common_name: 'front_room', created_date: '', updated_date: '' }],
+    data: [{ is_system: false, is_physical_location: false, shelf_id: 'shelf-1', common_name: 'front_room', created_date: '', updated_date: '' }],
     isPending: false,
     isError: false,
     error: null as unknown,
@@ -100,7 +100,7 @@ describe('LibrarySetupPage', () => {
 
     it('creates and selects a first shelf before entering the existing intake engine', async () => {
         setupState.data = { state: 'required', has_catalog_items: false, system_shelves_ready: true, supported_media: ['book'], failure_code: null }
-        createShelf.mockResolvedValue({ shelf_id: 'new-shelf', common_name: 'west_wall', created_date: '', updated_date: '' })
+        createShelf.mockResolvedValue({ is_system: false, is_physical_location: false, shelf_id: 'new-shelf', common_name: 'west_wall', created_date: '', updated_date: '' })
         renderPage()
         fireEvent.click(screen.getByRole('button', { name: /Books/ }))
         fireEvent.change(screen.getByLabelText('New shelf name'), { target: { value: 'west_wall' } })

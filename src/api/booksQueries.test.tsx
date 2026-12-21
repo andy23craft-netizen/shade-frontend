@@ -887,6 +887,7 @@ it(
             }
 
             const response: BulkShelfMoveResponse = {
+                shelf_id: 'shelf-1',
                 book_ids: [
                     'book-1',
                     'book-2',
@@ -988,6 +989,7 @@ it(
             }
 
             const response: BulkShelfMoveResponse = {
+                shelf_id: 'shelf-1',
                 book_ids: [
                     'book-1',
                     'book-2',

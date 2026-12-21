@@ -1,3 +1,4 @@
+import { shelfSelector } from './shelfSelector'
 import type {
     BookCreate,
     BookCheckoutRequest,
@@ -54,6 +55,7 @@ export interface ListBooksOptions
     title?: string
     categoryIds?: readonly string[]
     shelfName?: string
+    shelfId?: string
     placementState?: PlacementState
     format?: BookCatalogFormat
     isRead?: boolean
@@ -154,6 +156,7 @@ export function createBooksApi(
                 'shelf_name',
                 options.shelfName,
             )
+            setOptionalStringParam(params, 'shelf_id', options.shelfId)
             setOptionalStringParam(
                 params,
                 'placement_state',
@@ -274,7 +277,7 @@ export function createBooksApi(
             options: ApiCallOptions = {},
         ): Promise<BulkBookImportResponse> {
             const body: BulkBookImportRequest = {
-                shelf_name: request.shelf_name,
+                ...shelfSelector(request),
                 items: request.items.map((item) => {
                     const picked = {
                         action: item.action,

@@ -7,6 +7,8 @@ import {
     AboutPage,
     BookDetailsPage,
     BooksPage,
+    ShelfBrowsePage,
+    MutationRecoveryPage,
     BulkAddPage,
     BookLabelsPage,
     CollectionsPage,
@@ -49,6 +51,7 @@ export const routeConfig = [
     {
         element: <AppShell />,
         children: [
+            { path: '/mutation-recovery', handle: { title: 'Mutation recovery' }, element: adminOnly(<MutationRecoveryPage />) },
             {
                 path: routeMetadata.home.path,
                 handle: {
@@ -83,6 +86,7 @@ export const routeConfig = [
             },
             { path: '/books/category/:categorySlug', handle: { title: routeMetadata.books.title }, element: <BooksPage /> },
             { path: '/books/shelf/:shelfToken', handle: { title: routeMetadata.books.title }, element: <BooksPage /> },
+            { path: '/books/shelf-id/:shelfId', handle: { title: 'Shelf' }, element: <ShelfBrowsePage /> },
             { path: routeMetadata.albums.path, handle: { title: routeMetadata.albums.title }, element: <AlbumsPage /> },
             { path: routeMetadata.imageSearch.path, handle: { title: routeMetadata.imageSearch.title }, element: adminOnly(<CatalogImageSearchPage />) },
             { path: routeMetadata.albumLabels.path, handle: { title: routeMetadata.albumLabels.title }, element: adminOnly(<AlbumLabelsPage />) },

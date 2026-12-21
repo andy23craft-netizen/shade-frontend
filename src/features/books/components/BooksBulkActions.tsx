@@ -17,6 +17,7 @@ interface BooksBulkActionsProps {
     onMoveSuccess?: (response: BulkShelfMoveResponse) => void
     onGenerateLabels: () => void
     reviewMode?: boolean
+    destinationShelfId?: string
 }
 
 export function BooksBulkActions({
@@ -28,6 +29,7 @@ export function BooksBulkActions({
     onMoveSuccess,
     onGenerateLabels,
     reviewMode = false,
+    destinationShelfId,
 }: BooksBulkActionsProps) {
     return (
         <section
@@ -86,6 +88,7 @@ export function BooksBulkActions({
                     <div className="books-bulk-actions__more-controls">
                         <BulkMoveToShelfControl
                             selectedBookIds={selectedBookIds}
+                            destinationShelfId={destinationShelfId}
                             onSuccess={(response) => {
                                 onClear()
                                 onMoveSuccess?.(response)

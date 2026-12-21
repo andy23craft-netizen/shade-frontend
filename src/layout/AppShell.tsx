@@ -20,6 +20,8 @@ import { AuthControl } from '../features/auth/AuthControl'
 import { useAuth } from '../features/auth/useAuth'
 import { SiteReadOnlyBanner } from '../features/siteReadOnly/SiteReadOnlyBanner'
 import { useSiteReadOnly } from '../features/siteReadOnly/useSiteReadOnly'
+import { useSubmissionEvidence } from '../features/mutationRecovery/useDurableSubmission'
+import { unresolvedIds } from '../features/mutationRecovery/submissions'
 
 interface RouteHandle {
     title?: string
@@ -29,6 +31,8 @@ const LAST_UPDATED = 'September 20, 2026'
 
 export function AppShell() {
     const { isAdmin } = useAuth()
+    const { records } = useSubmissionEvidence()
+    const hasUnknown = records.some(record => unresolvedIds(record, records).size > 0)
     const { writesDisabled } = useSiteReadOnly()
     const { data: versionData } = useVersion()
     const location = useLocation()
@@ -90,6 +94,9 @@ export function AppShell() {
             </a>
 
             <SiteReadOnlyBanner />
+            {isAdmin && hasUnknown && location.pathname !== '/mutation-recovery' ? <aside className="site-read-only-banner">
+                <NavLink to="/mutation-recovery">Review interrupted mutation evidence</NavLink>
+            </aside> : null}
 
             <header className="app-header">
                 <div className="app-header__inner">

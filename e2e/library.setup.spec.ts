@@ -12,7 +12,7 @@ test('creates a first shelf, resumes intake, and completes setup with zero items
     await page.getByLabel('New shelf name').fill('west_wall')
     await page.getByRole('button', { name: 'Continue to Book Build Mode' }).click()
 
-    await expect(page).toHaveURL(/\/books\/bulk-add\?setup=1&shelf_name=west_wall$/)
+    await expect(page).toHaveURL(`/books/bulk-add?setup=1&shelf_id=${api.state.shelves[0].shelf_id}`)
     await expect(page.getByLabel('ISBN')).toBeVisible()
     await expect(page.getByText('A saved intake', { exact: false })).toHaveCount(0)
 

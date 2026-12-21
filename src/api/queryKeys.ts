@@ -44,6 +44,7 @@ export const queryKeys = {
                 title?: string
                 categoryIds?: readonly string[]
                 shelfName?: string
+                shelfId?: string
                 placementState?: string
                 format?: string
                 isRead?: boolean
@@ -79,6 +80,7 @@ export const queryKeys = {
                 title?: string
                 categoryIds?: string[]
                 shelfName?: string
+                shelfId?: string
                 placementState?: string
                 format?: string
                 isRead?: boolean
@@ -118,6 +120,7 @@ export const queryKeys = {
             if (shelfName !== undefined) {
                 key.shelfName = shelfName
             }
+            if (options.shelfId !== undefined) key.shelfId = options.shelfId
 
             if (options.placementState !== undefined) {
                 key.placementState =
@@ -159,6 +162,7 @@ export const queryKeys = {
                 title?: string
                 categoryIds?: readonly string[]
                 shelfName?: string
+                shelfId?: string
                 placementState?: string
                 format?: string
                 isRead?: boolean
@@ -196,6 +200,7 @@ export const queryKeys = {
                 title?: string
                 categoryIds?: string[]
                 shelfName?: string
+                shelfId?: string
                 placementState?: string
                 format?: string
                 isRead?: boolean
@@ -233,6 +238,7 @@ export const queryKeys = {
             if (shelfName !== undefined) {
                 key.shelfName = shelfName
             }
+            if (options.shelfId !== undefined) key.shelfId = options.shelfId
 
             if (options.placementState !== undefined) {
                 key.placementState =
@@ -452,6 +458,7 @@ export const queryKeys = {
 
     shelves: {
         all: ['shelves'] as const,
+        detail: (id: string) => ['shelves', 'detail', id] as const,
 
         list: () =>
             [

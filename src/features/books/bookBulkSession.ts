@@ -15,6 +15,8 @@ export interface BulkAddDraft {
 
 export interface PersistedBookBulkSession {
     version: 1
+    scope?: string
+    shelfId?: string
     shelfName: string
     acquisitionSource: string
     sessionStarted: boolean

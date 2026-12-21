@@ -2496,14 +2496,31 @@
             "title": "Items",
             "type": "array"
           },
+          "shelf_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Id"
+          },
           "shelf_name": {
-            "maxLength": 32,
-            "title": "Shelf Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Name"
           }
         },
         "required": [
-          "shelf_name",
           "items"
         ],
         "title": "BulkAlbumImportRequest",
@@ -2526,6 +2543,10 @@
             "title": "Items",
             "type": "array"
           },
+          "shelf_id": {
+            "title": "Shelf Id",
+            "type": "string"
+          },
           "submitted_count": {
             "title": "Submitted Count",
             "type": "integer"
@@ -2540,6 +2561,7 @@
           }
         },
         "required": [
+          "shelf_id",
           "submitted_count",
           "succeeded_count",
           "failed_count",
@@ -3018,14 +3040,31 @@
             "title": "Items",
             "type": "array"
           },
+          "shelf_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Id"
+          },
           "shelf_name": {
-            "maxLength": 32,
-            "title": "Shelf Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Name"
           }
         },
         "required": [
-          "shelf_name",
           "items"
         ],
         "title": "BulkBookImportRequest",
@@ -3048,6 +3087,10 @@
             "title": "Items",
             "type": "array"
           },
+          "shelf_id": {
+            "title": "Shelf Id",
+            "type": "string"
+          },
           "submitted_count": {
             "title": "Submitted Count",
             "type": "integer"
@@ -3062,6 +3105,7 @@
           }
         },
         "required": [
+          "shelf_id",
           "submitted_count",
           "succeeded_count",
           "failed_count",
@@ -3287,15 +3331,32 @@
             "title": "Book Ids",
             "type": "array"
           },
+          "shelf_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Id"
+          },
           "shelf_name": {
-            "maxLength": 32,
-            "title": "Shelf Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Name"
           }
         },
         "required": [
-          "book_ids",
-          "shelf_name"
+          "book_ids"
         ],
         "title": "BulkShelfMoveRequest",
         "type": "object"
@@ -3313,12 +3374,17 @@
             "title": "Moved Count",
             "type": "integer"
           },
+          "shelf_id": {
+            "title": "Shelf Id",
+            "type": "string"
+          },
           "shelf_name": {
             "title": "Shelf Name",
             "type": "string"
           }
         },
         "required": [
+          "shelf_id",
           "shelf_name",
           "moved_count",
           "book_ids"
@@ -6453,6 +6519,34 @@
         "title": "SetBookFlagRequest",
         "type": "object"
       },
+      "ShelfContextRead": {
+        "properties": {
+          "common_name": {
+            "title": "Common Name",
+            "type": "string"
+          },
+          "is_physical_location": {
+            "title": "Is Physical Location",
+            "type": "boolean"
+          },
+          "is_system": {
+            "title": "Is System",
+            "type": "boolean"
+          },
+          "shelf_id": {
+            "title": "Shelf Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shelf_id",
+          "common_name",
+          "is_system",
+          "is_physical_location"
+        ],
+        "title": "ShelfContextRead",
+        "type": "object"
+      },
       "ShelfCreate": {
         "properties": {
           "common_name": {
@@ -6470,6 +6564,11 @@
               }
             ],
             "title": "Description"
+          },
+          "is_physical_location": {
+            "default": false,
+            "title": "Is Physical Location",
+            "type": "boolean"
           },
           "location": {
             "anyOf": [
@@ -6510,6 +6609,14 @@
             ],
             "title": "Description"
           },
+          "is_physical_location": {
+            "title": "Is Physical Location",
+            "type": "boolean"
+          },
+          "is_system": {
+            "title": "Is System",
+            "type": "boolean"
+          },
           "location": {
             "anyOf": [
               {
@@ -6531,6 +6638,8 @@
           }
         },
         "required": [
+          "is_system",
+          "is_physical_location",
           "shelf_id",
           "common_name",
           "created_date",
@@ -6582,6 +6691,11 @@
               }
             ],
             "title": "Description"
+          },
+          "is_physical_location": {
+            "default": false,
+            "title": "Is Physical Location",
+            "type": "boolean"
           },
           "location": {
             "anyOf": [
@@ -7343,7 +7457,7 @@
   "info": {
     "description": "Home library management API for books, loans, collections, and dashboard summaries.",
     "title": "LibraryV2",
-    "version": "1.15.1"
+    "version": "1.15.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7351,6 +7465,38 @@
       "get": {
         "operationId": "list_albums_albums_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "shelf_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shelf Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shelf_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shelf Name"
+            }
+          },
           {
             "in": "query",
             "name": "search",
@@ -9777,6 +9923,22 @@
                 }
               ],
               "title": "Shelf Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shelf_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shelf Id"
             }
           },
           {
@@ -19153,6 +19315,97 @@
           }
         ],
         "summary": "Delete Shelf",
+        "tags": [
+          "shelves"
+        ]
+      },
+      "get": {
+        "operationId": "shelf_context_shelves__shelf_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shelf_id",
+            "required": true,
+            "schema": {
+              "title": "Shelf Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Forwarded-Host",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Forwarded-Host"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfContextRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Malformed or missing identifier"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Authentication failure"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Shelf Context",
         "tags": [
           "shelves"
         ]

@@ -165,7 +165,7 @@ function SetupBuilder({ supportedMedia }: { supportedMedia: GuidedSetupMedia[] }
         })
         persist(next)
         const pathname = media === 'book' ? '/books/bulk-add' : '/albums/bulk-add'
-        const params = new URLSearchParams({ setup: '1', shelf_name: destination.common_name })
+        const params = new URLSearchParams({ setup: '1', shelf_id: destination.shelf_id })
         navigate(`${pathname}?${params.toString()}`)
     }
 
