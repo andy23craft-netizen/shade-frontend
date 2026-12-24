@@ -23,6 +23,8 @@ The frontend, backend, and reverse proxy must be deployed together. Keep credent
 The checked-in API contract is [`docs/technical-reference/openapi.json`](docs/technical-reference/openapi.json). Additional API behavior is described in [`docs/technical-reference/API-for-FE.md`](docs/technical-reference/API-for-FE.md).
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local development, testing, and build instructions.
+See [release production](docs/technical-reference/stedding-release.md) and the
+[hosted automation guide](docs/technical-reference/hosted-automation.md) for operator-controlled releases.
 
 Release `1.16.0` adds the installable PWA shell, offline fallback and controlled updates, along with stable shelf
 navigation and durable contextual intake recovery. The API snapshot targets backend `1.16.0`. Marvin owns

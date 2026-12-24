@@ -55,7 +55,9 @@ The proxy supplies the trusted forwarding context expected by the backend. Brows
 
 Run `make check` before opening a pull request. It runs linting, type checking, generated OpenAPI type drift checks, Vitest coverage, Playwright and accessibility tests, a production build, and the bundle-size check. Current global coverage thresholds are 20% for statements, branches, functions, and lines.
 
-Browser tests use mocked API responses and do not require a running backend. GitHub Actions runs `make check` for pull requests and pushes to `main`.
+Browser tests use mocked API responses and do not require a running backend. Run
+`./ci/stedding-release check` for the pinned local qualification workflow. See the
+[hosted automation retirement guide](docs/technical-reference/hosted-automation.md) for repository settings.
 
 ## API types
 
@@ -71,7 +73,9 @@ Include the resulting change to `src/api/generated/openapi.ts` in the same commi
 
 `make ci` builds the Compose-oriented nginx image. It serves a host-built `dist/` directory and does not run Node, Yarn, Vite, or hot reload in the container.
 
-`make publish` creates a versioned static release tarball and checksum under gitignored `ci/artifacts/`. The deployment environment owns TLS, reverse proxying, runtime configuration, installation, rollback, and production health checks.
+`make publish` creates a local versioned static archive under gitignored `ci/artifacts/`. Use the
+[Stedding release workflow](docs/technical-reference/stedding-release.md) for reviewed publication.
+The deployment environment owns TLS, reverse proxying, runtime configuration, installation, rollback, and health checks.
 
 ## Keep local data local
 
