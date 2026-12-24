@@ -29,10 +29,8 @@ Marvin's inventory remains authoritative for exposed hostnames.
 - Route `/api/*` as today. Route `/epub-reader/*` and exact `/pdf-library/file` to the
   backend with the original path, cookies, range headers and trusted forwarded host preserved.
   The exact `/epub-reader` is a frontend document route. Keep protected responses private and
-  no-store. The current Caddy template routes only `/api/*` to the backend in the Shade block,
-  while the development Nginx configuration already handles the private routes. The frontend
-  calls the root private paths, so the template needs explicit precedence before SPA fallback.
-  This is a source-level routing discrepancy. Live behavior has not been verified.
+  no-store. Marvin's current Caddy template includes the private routes before SPA fallback.
+  Verify the deployed configuration and responses during managed acceptance.
 - Retain content-hashed assets from the current and two preceding releases at their original
   URLs across atomic switches and rollback. Use a managed immutable asset store or equivalent
   managed fallback. Keep each release's worker, HTML, config and branding together. Sessions

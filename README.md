@@ -24,5 +24,6 @@ The checked-in API contract is [`docs/technical-reference/openapi.json`](docs/te
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local development, testing, and build instructions.
 
-Release `1.15.2` refreshes the API snapshot for backend `1.15.1`, which packages dependency security updates. Only
-the contract's `info.version` changes; browser API behavior is unchanged. Marvin owns installation and activation.
+Release `1.16.0` adds the installable PWA shell, offline fallback and controlled updates, along with stable shelf
+navigation and durable contextual intake recovery. The API snapshot targets backend `1.16.0`. Marvin owns
+installation and activation.
