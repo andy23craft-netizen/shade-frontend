@@ -48,9 +48,9 @@ export function makeIcon(source: PngImage, size: number, background: string, mas
     return PNG.sync.write(output)
 }
 
-export function generatePwaAssets(root: string): Map<string, Buffer> {
+export function generatePwaAssets(root: string, identities: readonly LibraryIdentity[] = pwaIdentities): Map<string, Buffer> {
     const files = new Map<string, Buffer>()
-    for (const identity of pwaIdentities) {
+    for (const identity of identities) {
         const base = '/pwa/' + identity.id
         const source = PNG.sync.read(readFileSync(resolve(root, 'public', identity.favicon.slice(1))))
         for (const [name, size, maskable] of [
